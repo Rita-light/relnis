@@ -10,6 +10,7 @@ import {
 } from '../generated/prisma/client.js';
 import { ErreurApi } from '../commun/erreur-api.js';
 import { CourrielsService } from '../courriels/courriels.service.js';
+import { enregistrerAuJournal, type Provenance } from '../journal/journal.js';
 import { actionsPermises } from '../permissions/grille.js';
 import { PermissionsService } from '../permissions/permissions.service.js';
 import {
@@ -96,12 +97,9 @@ export class AuthService {
   ) {}
 
   /** Vérifie les identifiants et ouvre une session. Même erreur si le courriel est inconnu. */
-  async connecter(
-    dto: ConnexionDto,
-    appareil: { navigateur?: string; adresseIp?: string },
-  ) {
+  async connecter(dto: ConnexionDto, provenance: Provenance) {
     const echecs = cleEchecs(dto.courriel);
-    const ip = appareil.adresseIp ?? 'inconnue';
+    const ip = provenance.adresseIp ?? 'inconnue';
     const [blocageIp, blocageTotal] = await this.redis.hmget(
       echecs,
       champBlocage(ip),
@@ -127,6 +125,8 @@ export class AuthService {
 
     if (!utilisateur || !motDePasseValide || !utilisateur.actif) {
       await this.compterEchec(echecs, ip);
+      if (utilisateur)
+        this.journaliserEchec(utilisateur, motDePasseValide, provenance);
       throw identifiantsInvalides();
     }
     // Seulement avec le bon mot de passe, sinon ce message révélerait le compte.
@@ -154,16 +154,29 @@ export class AuthService {
       });
       if (count === 0) throw identifiantsInvalides();
 
-      return tx.session.create({
+      const ouverte = await tx.session.create({
         data: {
           utilisateurId: utilisateur.id,
           jetonRenouvellementHache: hacherJeton(jetonRenouvellement),
-          appareil: appareil.navigateur?.slice(0, 255),
-          adresseIp: appareil.adresseIp,
+          appareil: provenance.appareil?.slice(0, 255),
+          adresseIp: provenance.adresseIp,
           expireLe: new Date(maintenant + DUREE_INACTIVITE_MS),
           expireAbsoluLe: new Date(maintenant + DUREE_ABSOLUE_MS),
         },
       });
+      await enregistrerAuJournal(
+        tx,
+        {
+          entrepriseId: utilisateur.entrepriseId,
+          utilisateurId: utilisateur.id,
+          role: utilisateur.role,
+          action: 'auth.connexion',
+          tableConcernee: 'sessions',
+          ligneId: ouverte.id,
+        },
+        provenance,
+      );
+      return ouverte;
     });
 
     return {
@@ -180,7 +193,7 @@ export class AuthService {
   }
 
   /** Nouveau jeton d'accès + rotation du jeton de renouvellement, après vérification en base. */
-  async renouveler(jeton: string | undefined) {
+  async renouveler(jeton: string | undefined, provenance: Provenance) {
     if (!jeton) throw sessionInvalide();
     const hache = hacherJeton(jeton);
     const maintenant = Date.now();
@@ -204,12 +217,27 @@ export class AuthService {
       if (depuisRotation > DELAI_GRACE_RENOUVELLEMENT_MS) {
         // Vol probable : on coupe tout le monde, la vraie personne se reconnectera.
         await this.revoquerSessions([session.id]);
-        await this.systeme.session.update({
-          where: { id: session.id },
-          data: {
-            fermeeLe: new Date(maintenant),
-            motifFermeture: MotifFermeture.REUTILISATION_DETECTEE,
-          },
+        await this.systeme.$transaction(async (tx) => {
+          await tx.session.update({
+            where: { id: session.id },
+            data: {
+              fermeeLe: new Date(maintenant),
+              motifFermeture: MotifFermeture.REUTILISATION_DETECTEE,
+            },
+          });
+          // Le compte visé ; la provenance est celle de la requête suspecte (le voleur, probablement).
+          await enregistrerAuJournal(
+            tx,
+            {
+              entrepriseId: session.utilisateur.entrepriseId,
+              utilisateurId: session.utilisateurId,
+              role: session.utilisateur.role,
+              action: 'auth.reutilisation_detectee',
+              tableConcernee: 'sessions',
+              ligneId: session.id,
+            },
+            provenance,
+          );
         });
         this.logger.warn(
           `Réutilisation d'un jeton de renouvellement (session ${session.id})`,
@@ -265,7 +293,7 @@ export class AuthService {
   }
 
   /** Ferme la session du jeton actuel ou précédent (cas des deux onglets). */
-  async deconnecter(jeton: string | undefined) {
+  async deconnecter(jeton: string | undefined, provenance: Provenance) {
     if (!jeton) return;
     const hache = hacherJeton(jeton);
     const session = await this.systeme.session.findFirst({
@@ -276,17 +304,62 @@ export class AuthService {
         ],
         fermeeLe: null,
       },
+      include: { utilisateur: { select: { entrepriseId: true, role: true } } },
     });
     if (!session) return;
 
     await this.revoquerSessions([session.id]);
-    await this.systeme.session.update({
-      where: { id: session.id },
-      data: {
-        fermeeLe: new Date(),
-        motifFermeture: MotifFermeture.DECONNEXION,
-      },
+    await this.systeme.$transaction(async (tx) => {
+      await tx.session.update({
+        where: { id: session.id },
+        data: {
+          fermeeLe: new Date(),
+          motifFermeture: MotifFermeture.DECONNEXION,
+        },
+      });
+      await enregistrerAuJournal(
+        tx,
+        {
+          entrepriseId: session.utilisateur.entrepriseId,
+          utilisateurId: session.utilisateurId,
+          role: session.utilisateur.role,
+          action: 'auth.deconnexion',
+          tableConcernee: 'sessions',
+          ligneId: session.id,
+        },
+        provenance,
+      );
     });
+  }
+
+  /**
+   * Échec sur un compte existant (le compte visé ; l'auteur de l'essai peut être un autre).
+   * Inscrit sans être attendu : la durée de réponse ne doit pas révéler que le compte existe.
+   */
+  private journaliserEchec(
+    utilisateur: { id: string; entrepriseId: string; role: Role },
+    motDePasseValide: boolean,
+    provenance: Provenance,
+  ) {
+    this.enArrierePlan("journal d'un échec de connexion", () =>
+      enregistrerAuJournal(
+        this.systeme,
+        {
+          entrepriseId: utilisateur.entrepriseId,
+          utilisateurId: utilisateur.id,
+          role: utilisateur.role,
+          action: 'auth.connexion_echec',
+          tableConcernee: 'utilisateurs',
+          ligneId: utilisateur.id,
+          valeurApres: {
+            motif: motDePasseValide
+              ? 'compte_desactive'
+              : 'mot_de_passe_incorrect',
+          },
+        },
+        provenance,
+      ),
+    );
   }
 
   /** Révoque dans Redis (refus immédiat par le garde). Toujours AVANT de fermer en base. */
@@ -375,7 +448,7 @@ export class AuthService {
   }
 
   /** Crée l'entreprise et son administrateur, ensemble ou pas du tout. */
-  async inscrire(dto: InscriptionDto) {
+  async inscrire(dto: InscriptionDto, provenance: Provenance) {
     exigerMotDePasseSolide(
       dto.motDePasse,
       indicesPersonnels(dto.courriel, dto.prenom, dto.nom, dto.nomEntreprise),
@@ -388,7 +461,7 @@ export class AuthService {
         const entreprise = await tx.entreprise.create({
           data: { nom: dto.nomEntreprise },
         });
-        return tx.utilisateur.create({
+        const administrateur = await tx.utilisateur.create({
           data: {
             entrepriseId: entreprise.id,
             prenom: dto.prenom,
@@ -398,6 +471,28 @@ export class AuthService {
             role: Role.ADMINISTRATEUR,
           },
         });
+        await enregistrerAuJournal(
+          tx,
+          {
+            entrepriseId: entreprise.id,
+            utilisateurId: administrateur.id,
+            role: administrateur.role,
+            action: 'auth.inscription',
+            tableConcernee: 'entreprises',
+            ligneId: entreprise.id,
+            // Champs choisis un à un : jamais l'objet complet (il contient le mot de passe haché).
+            valeurApres: {
+              entreprise: { nom: entreprise.nom },
+              administrateur: {
+                prenom: administrateur.prenom,
+                nom: administrateur.nom,
+                courriel: administrateur.courriel,
+              },
+            },
+          },
+          provenance,
+        );
+        return administrateur;
       });
     } catch (erreur) {
       // P2002 : courriel déjà pris (colonne unique).
@@ -424,15 +519,28 @@ export class AuthService {
   }
 
   /** Confirme le courriel avec le jeton du lien. */
-  async verifierCourriel(jeton: string) {
+  async verifierCourriel(jeton: string, provenance: Provenance) {
     await this.jetons.utiliser(
       jeton,
       TypeJeton.VERIFICATION_COURRIEL,
-      (tx, utilisateurId) =>
-        tx.utilisateur.update({
+      async (tx, utilisateurId) => {
+        const utilisateur = await tx.utilisateur.update({
           where: { id: utilisateurId },
           data: { courrielVerifie: true },
-        }),
+        });
+        await enregistrerAuJournal(
+          tx,
+          {
+            entrepriseId: utilisateur.entrepriseId,
+            utilisateurId,
+            role: utilisateur.role,
+            action: 'auth.courriel_verifie',
+            tableConcernee: 'utilisateurs',
+            ligneId: utilisateurId,
+          },
+          provenance,
+        );
+      },
     );
     return { courrielVerifie: true };
   }
@@ -476,7 +584,11 @@ export class AuthService {
   }
 
   /** Change le mot de passe avec le jeton du lien, puis ferme toutes les sessions. */
-  async reinitialiserMotDePasse(jeton: string, motDePasse: string) {
+  async reinitialiserMotDePasse(
+    jeton: string,
+    motDePasse: string,
+    provenance: Provenance,
+  ) {
     // Jeton vérifié avant Argon2 : un jeton inventé ne coûte rien au serveur.
     const { utilisateurId } = await this.jetons.verifier(
       jeton,
@@ -527,6 +639,20 @@ export class AuthService {
           select: { id: true },
         });
         const ids = ouvertes.map((s) => s.id);
+        // Journal avant Redis : s'il échouait, aucune session ne serait révoquée pour rien.
+        await enregistrerAuJournal(
+          tx,
+          {
+            entrepriseId: modifie.entrepriseId,
+            utilisateurId,
+            role: modifie.role,
+            action: 'auth.mot_de_passe_reinitialise',
+            tableConcernee: 'utilisateurs',
+            ligneId: utilisateurId,
+            valeurApres: { sessionsFermees: ids.length },
+          },
+          provenance,
+        );
         // Redis d'abord : s'il échoue, la transaction est annulée.
         await this.revoquerSessions(ids);
         await tx.session.updateMany({

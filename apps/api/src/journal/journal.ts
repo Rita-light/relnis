@@ -67,6 +67,8 @@ export const sansSecrets = (valeur: object): Prisma.InputJsonValue => {
 /**
  * Inscrit une ligne au journal, avec le client de la transaction de l'action :
  * si l'action échoue, rien n'est inscrit ; si l'inscription échoue, l'action est annulée.
+ * Seule exception, voulue : un événement sans donnée modifiée (ex. auth.connexion_echec) peut être
+ * inscrit seul, en arrière-plan ; il peut alors se perdre si l'API s'arrête (BullMQ, phase 3).
  */
 export const enregistrerAuJournal = async (
   tx: Prisma.TransactionClient,

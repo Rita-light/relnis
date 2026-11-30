@@ -90,7 +90,7 @@ describe("Journal d'audit : ajout seulement (e2e)", () => {
     await proprietaire.$transaction(async (tx) => {
       await tx.$executeRaw`SET LOCAL session_replication_role = replica`;
       await tx.journalAudit.deleteMany({
-        where: { entrepriseId: ids.entreprise },
+        where: { entrepriseId: { in: [ids.entreprise, ids.autreEntreprise] } },
       });
     });
     await proprietaire.utilisateur.deleteMany({
@@ -161,6 +161,50 @@ describe("Journal d'audit : ajout seulement (e2e)", () => {
   });
 
   describe("rôles de l'API", () => {
+    it("relnis_app ne voit ni n'écrit le journal d'une autre entreprise", async () => {
+      await proprietaire.journalAudit.create({
+        data: {
+          entrepriseId: ids.autreEntreprise,
+          utilisateurId: ids.autreUtilisateur,
+          action: 'test.autre_entreprise',
+        },
+      });
+
+      const vues = await app.avecEntreprise(ids.entreprise, (tx) =>
+        tx.journalAudit.findMany({
+          where: { entrepriseId: ids.autreEntreprise },
+        }),
+      );
+      expect(vues).toEqual([]);
+      // createMany : sans RETURNING, c'est bien WITH CHECK qui refuse (voir isolation.e2e-spec.ts).
+      await expect(
+        app.avecEntreprise(ids.entreprise, (tx) =>
+          tx.journalAudit.createMany({
+            data: [
+              {
+                entrepriseId: ids.autreEntreprise,
+                action: 'test.intrusion',
+              },
+            ],
+          }),
+        ),
+      ).rejects.toThrow(/row-level security/);
+    });
+
+    it("la date d'une ligne est celle de la base : l'API ne peut pas antidater", async () => {
+      const ligne = await app.avecEntreprise(ids.entreprise, (tx) =>
+        tx.journalAudit.create({
+          data: {
+            ...nouvelleLigne('test.antidatee'),
+            creeLe: new Date('2000-01-01T00:00:00Z'),
+          },
+        }),
+      );
+      expect(Math.abs(Date.now() - ligne.creeLe.getTime())).toBeLessThan(
+        5 * 60_000,
+      );
+    });
+
     it('relnis_app ajoute et relit dans son entreprise', async () => {
       const lignes = await app.avecEntreprise(ids.entreprise, async (tx) => {
         await tx.journalAudit.create({ data: nouvelleLigne('test.app') });
