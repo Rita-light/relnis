@@ -198,6 +198,22 @@ describe('Authentification (e2e)', () => {
       expect(utilisateur.motDePasseHache).toMatch(
         /^\$argon2id\$v=19\$m=19456,t=2,p=1\$/,
       );
+      expect(utilisateur.langue).toBe('fr'); // sans langue envoyée : français
+    });
+
+    it("garde la langue de l'interface, pour l'administrateur et son entreprise", async () => {
+      const res = await inscrire({
+        ...nouvelleInscription(),
+        langue: 'en',
+      }).expect(201);
+
+      const utilisateur = await prisma.utilisateur.findUniqueOrThrow({
+        where: { id: res.body.utilisateurId },
+        include: { entreprise: true },
+      });
+      expect(utilisateur.langue).toBe('en');
+      expect(utilisateur.entreprise.langue).toBe('en');
+      await inscrire({ ...nouvelleInscription(), langue: 'de' }).expect(400);
     });
 
     it('enregistre le courriel en minuscules', async () => {

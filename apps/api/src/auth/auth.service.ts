@@ -588,8 +588,9 @@ export class AuthService {
     let utilisateur;
     try {
       utilisateur = await this.systeme.$transaction(async (tx) => {
+        // Langue de l'inscription : celle de l'administrateur et, par défaut, de son entreprise.
         const entreprise = await tx.entreprise.create({
-          data: { nom: dto.nomEntreprise },
+          data: { nom: dto.nomEntreprise, langue: dto.langue },
         });
         const administrateur = await tx.utilisateur.create({
           data: {
@@ -599,6 +600,7 @@ export class AuthService {
             courriel: dto.courriel,
             motDePasseHache,
             role: Role.ADMINISTRATEUR,
+            langue: dto.langue,
           },
         });
         await enregistrerAuJournal(

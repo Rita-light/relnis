@@ -79,7 +79,10 @@
     "DONNEES_INVALIDES": "Certaines informations ne sont pas valides. Vérifiez le formulaire.",
     "SERVICE_INDISPONIBLE": "Le service est momentanément indisponible. Réessayez dans un instant.",
     "ERREUR_RESEAU": "Impossible de joindre le serveur. Vérifiez votre connexion Internet.",
-    "ERREUR_INTERNE": "Une erreur inattendue est survenue. Réessayez."
+    "ERREUR_INTERNE": "Une erreur inattendue est survenue. Réessayez.",
+    "MOT_DE_PASSE_ACTUEL_INCORRECT": "Le mot de passe actuel est incorrect.",
+    "MOT_DE_PASSE_IDENTIQUE": "Choisissez un mot de passe différent de l'actuel.",
+    "MOT_DE_PASSE_DEJA_CHANGE": "Votre mot de passe vient de changer ailleurs. Reconnectez-vous."
   },
   "authentification": {
     "panneau": {
@@ -162,7 +165,8 @@
     },
     "profil": {
       "ouvrir": "Compte de {{nom}}",
-      "seDeconnecter": "Se déconnecter"
+      "seDeconnecter": "Se déconnecter",
+      "monProfil": "Mon profil"
     }
   },
   "roles": {
@@ -175,6 +179,31 @@
     "titre": "Accueil",
     "bonjour": "Bonjour {{prenom}}",
     "bientot": "Le tableau de bord arrive bientôt."
+  },
+  "profil": {
+    "titre": "Mon profil",
+    "enregistrer": "Enregistrer",
+    "identite": {
+      "titre": "Identité",
+      "enregistre": "Vos informations sont enregistrées.",
+      "courrielFixe": "Votre courriel sert à vous connecter ; il ne se change pas ici."
+    },
+    "preferences": {
+      "titre": "Préférences",
+      "theme": "Mode d'affichage",
+      "CLAIR": "Clair",
+      "SOMBRE": "Sombre",
+      "SYSTEME": "Comme l'appareil",
+      "langue": "Langue"
+    },
+    "motDePasse": {
+      "titre": "Mot de passe",
+      "actuel": "Mot de passe actuel",
+      "nouveau": "Nouveau mot de passe",
+      "changer": "Changer le mot de passe",
+      "reussi": "Mot de passe changé.",
+      "reussiAvecSessions": "Mot de passe changé. Vos autres sessions ouvertes ({{nombre}}) ont été fermées : il faudra vous y reconnecter."
+    }
   },
   "introuvable": {
     "titre": "Page introuvable",

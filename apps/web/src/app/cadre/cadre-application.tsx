@@ -6,8 +6,10 @@ import { Outlet } from 'react-router'
 import { useSession } from '@/app/session/contexte-session'
 import { ErreurFormulaire } from '@/shared/components/messages-formulaire'
 import { SelecteurLangue } from '@/shared/components/selecteur-langue'
+import { VERRE, VERRE_NUIT } from '@/shared/lib/effets'
 import { buttonVariants } from '@/shared/ui/button'
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/shared/ui/sheet'
+import { LueursPage, TachesMenu } from './decor'
 import { MenuProfil } from './menu-profil'
 import { Navigation } from './navigation'
 
@@ -48,13 +50,22 @@ export function CadreApplication() {
         {t('cadre.allerAuContenu')}
       </a>
 
-      <aside className="hidden w-64 shrink-0 flex-col bg-sidebar text-sidebar-foreground md:flex">
+      {/* Menu Nuit, toujours visible en faisant défiler, devant ses taches de couleur. */}
+      <aside className="sticky top-0 isolate hidden h-svh w-64 shrink-0 flex-col bg-sidebar text-sidebar-foreground md:flex">
+        <TachesMenu />
         <Marque />
         <Navigation />
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-2 border-b border-border bg-background px-3 py-2 sm:px-4">
+      <div className="relative isolate flex min-w-0 flex-1 flex-col">
+        <LueursPage />
+        {/* Verre : collée en haut, la page glisse dessous, floutée. */}
+        <header
+          className={cn(
+            VERRE,
+            'sticky top-0 z-20 flex items-center gap-2 border-b border-border/60 px-3 py-2 text-card-foreground shadow-sm sm:px-4',
+          )}
+        >
           <Sheet open={menuOuvert} onOpenChange={setMenuOuvert}>
             <SheetTrigger
               aria-label={t('cadre.menu.ouvrir')}
@@ -62,7 +73,11 @@ export function CadreApplication() {
             >
               <Menu aria-hidden="true" />
             </SheetTrigger>
-            <SheetContent libelleFermer={t('cadre.menu.fermer')} className="bg-sidebar text-sidebar-foreground">
+            <SheetContent
+              libelleFermer={t('cadre.menu.fermer')}
+              className={cn(VERRE_NUIT, 'isolate text-sidebar-foreground')}
+            >
+              <TachesMenu />
               <SheetTitle className="sr-only">{t('cadre.menu.titre')}</SheetTitle>
               <Marque />
               <Navigation onNaviguer={() => setMenuOuvert(false)} />

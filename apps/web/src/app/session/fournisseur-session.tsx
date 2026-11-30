@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import i18n from '@/i18n/i18n'
 import { appelerApi, ErreurApi } from '@/shared/lib/api'
+import { choisirTheme } from '../theme'
 import { ContexteSession, type EtatSession, type Utilisateur } from './contexte-session'
 
 const lireProfil = () => appelerApi<Utilisateur>('/auth/moi')
@@ -44,9 +46,20 @@ export function FournisseurSession({ children }: { children: ReactNode }) {
     setEtat({ statut: 'anonyme' })
   }, [])
 
+  const mettreAJour = useCallback((utilisateur: Utilisateur) => {
+    setEtat({ statut: 'connecte', utilisateur })
+  }, [])
+
+  // Connectée : l'interface prend le mode et la langue du profil, qui font référence.
+  useEffect(() => {
+    if (etat.statut !== 'connecte') return
+    choisirTheme(etat.utilisateur.theme)
+    if (i18n.resolvedLanguage !== etat.utilisateur.langue) void i18n.changeLanguage(etat.utilisateur.langue)
+  }, [etat])
+
   const session = useMemo(
-    () => ({ etat, connecter, deconnecter, actualiser }),
-    [etat, connecter, deconnecter, actualiser],
+    () => ({ etat, connecter, deconnecter, actualiser, mettreAJour }),
+    [etat, connecter, deconnecter, actualiser, mettreAJour],
   )
   return <ContexteSession value={session}>{children}</ContexteSession>
 }

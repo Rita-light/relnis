@@ -28,6 +28,7 @@ export interface Session {
   connecter: (courriel: string, motDePasse: string) => Promise<void>
   deconnecter: () => Promise<void>
   actualiser: () => void // relit la session auprès de l'API
+  mettreAJour: (utilisateur: Utilisateur) => void // profil renvoyé par l'API après une modification
 }
 
 export const ContexteSession = createContext<Session | null>(null)

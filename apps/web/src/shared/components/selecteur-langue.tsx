@@ -12,11 +12,24 @@ import {
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu'
 import { LANGUES } from '@/i18n/langues'
+import { useSession, type Utilisateur } from '@/app/session/contexte-session'
+import { appelerApi } from '@/shared/lib/api'
 
-/** Menu des langues (le choix est gardé dans le navigateur). */
+/** Menu des langues : gardée dans le navigateur, et dans le profil quand on est connecté. */
 export function SelecteurLangue({ className }: { className?: string }) {
   const { t, i18n } = useTranslation()
+  const { etat, mettreAJour } = useSession()
   const actuelle = LANGUES.find((l) => l.code === i18n.resolvedLanguage) ?? LANGUES[0]
+
+  const choisir = (code: string) => {
+    void i18n.changeLanguage(code)
+    // Connectée : la langue du profil fait référence (même langue sur tous ses appareils).
+    if (etat.statut === 'connecte' && etat.utilisateur.langue !== code) {
+      appelerApi<Utilisateur>('/auth/moi', { methode: 'PATCH', corps: { langue: code } })
+        .then(mettreAJour)
+        .catch(() => {}) // non retenue : l'écran reste quand même dans la langue choisie
+    }
+  }
 
   return (
     <DropdownMenu>
@@ -32,10 +45,7 @@ export function SelecteurLangue({ className }: { className?: string }) {
       <DropdownMenuContent align="end" className="w-auto min-w-40">
         <DropdownMenuGroup>
           <DropdownMenuLabel>{t('commun.langue')}</DropdownMenuLabel>
-          <DropdownMenuRadioGroup
-            value={actuelle.code}
-            onValueChange={(code: string) => void i18n.changeLanguage(code)}
-          >
+          <DropdownMenuRadioGroup value={actuelle.code} onValueChange={choisir}>
             {LANGUES.map((langue) => (
               <DropdownMenuRadioItem key={langue.code} value={langue.code} lang={langue.code}>
                 {langue.nom}

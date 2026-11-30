@@ -1,6 +1,7 @@
-import { ChevronDown, LogOut } from 'lucide-react'
+import { ChevronDown, LogOut, UserRound } from 'lucide-react'
 import { cn } from 'cn'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router'
 import type { Utilisateur } from '@/app/session/contexte-session'
 import { buttonVariants } from '@/shared/ui/button'
 import {
@@ -13,9 +14,10 @@ import {
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu'
 
-/** Menu de la personne connectée : son nom, son rôle, la déconnexion (et « Mon profil » à la sous-étape 1d). */
+/** Menu de la personne connectée : son nom, son rôle, « Mon profil » et la déconnexion. */
 export function MenuProfil({ utilisateur, deconnecter }: { utilisateur: Utilisateur; deconnecter: () => void }) {
   const { t } = useTranslation()
+  const naviguer = useNavigate()
   const initiales = `${utilisateur.prenom[0] ?? ''}${utilisateur.nom[0] ?? ''}`.toUpperCase()
 
   return (
@@ -41,6 +43,10 @@ export function MenuProfil({ utilisateur, deconnecter }: { utilisateur: Utilisat
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => void naviguer('/profil')}>
+          <UserRound aria-hidden="true" />
+          {t('cadre.profil.monProfil')}
+        </DropdownMenuItem>
         <DropdownMenuItem onClick={deconnecter}>
           <LogOut aria-hidden="true" />
           {t('cadre.profil.seDeconnecter')}

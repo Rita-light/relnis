@@ -79,7 +79,10 @@
     "DONNEES_INVALIDES": "Some information is not valid. Please check the form.",
     "SERVICE_INDISPONIBLE": "The service is temporarily unavailable. Try again in a moment.",
     "ERREUR_RESEAU": "Unable to reach the server. Check your Internet connection.",
-    "ERREUR_INTERNE": "An unexpected error occurred. Please try again."
+    "ERREUR_INTERNE": "An unexpected error occurred. Please try again.",
+    "MOT_DE_PASSE_ACTUEL_INCORRECT": "Your current password is incorrect.",
+    "MOT_DE_PASSE_IDENTIQUE": "Choose a password different from your current one.",
+    "MOT_DE_PASSE_DEJA_CHANGE": "Your password was just changed elsewhere. Please sign in again."
   },
   "authentification": {
     "panneau": {
@@ -162,7 +165,8 @@
     },
     "profil": {
       "ouvrir": "{{nom}}'s account",
-      "seDeconnecter": "Sign out"
+      "seDeconnecter": "Sign out",
+      "monProfil": "My profile"
     }
   },
   "roles": {
@@ -175,6 +179,31 @@
     "titre": "Home",
     "bonjour": "Hello {{prenom}}",
     "bientot": "The dashboard is coming soon."
+  },
+  "profil": {
+    "titre": "My profile",
+    "enregistrer": "Save",
+    "identite": {
+      "titre": "Identity",
+      "enregistre": "Your information has been saved.",
+      "courrielFixe": "Your email is used to sign in; it cannot be changed here."
+    },
+    "preferences": {
+      "titre": "Preferences",
+      "theme": "Display mode",
+      "CLAIR": "Light",
+      "SOMBRE": "Dark",
+      "SYSTEME": "Same as device",
+      "langue": "Language"
+    },
+    "motDePasse": {
+      "titre": "Password",
+      "actuel": "Current password",
+      "nouveau": "New password",
+      "changer": "Change password",
+      "reussi": "Password changed.",
+      "reussiAvecSessions": "Password changed. Your other open sessions ({{nombre}}) were closed: you will need to sign in there again."
+    }
   },
   "introuvable": {
     "titre": "Page not found",
