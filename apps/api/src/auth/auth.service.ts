@@ -10,6 +10,8 @@ import {
 } from '../generated/prisma/client.js';
 import { ErreurApi } from '../commun/erreur-api.js';
 import { CourrielsService } from '../courriels/courriels.service.js';
+import { actionsPermises } from '../permissions/grille.js';
+import { PermissionsService } from '../permissions/permissions.service.js';
 import {
   PrismaService,
   PrismaSystemeService,
@@ -90,6 +92,7 @@ export class AuthService {
     private readonly jwt: JwtService,
     private readonly redis: RedisService,
     private readonly jetons: JetonsService,
+    private readonly permissions: PermissionsService,
   ) {}
 
   /** Vérifie les identifiants et ouvre une session. Même erreur si le courriel est inconnu. */
@@ -339,9 +342,21 @@ export class AuthService {
     return this.jwt.signAsync(charge);
   }
 
-  /** Profil de la personne connectée, relu en base. */
+  /** Profil de la personne connectée, relu en base, et les actions que l'interface peut proposer. */
   // Lu avec relnis_app, dans l'entreprise du jeton : le RLS s'applique comme pour toute donnée d'entreprise.
-  async moi({ id, entrepriseId }: UtilisateurConnecte) {
+  async moi(utilisateur: UtilisateurConnecte) {
+    const [profil, ecarts] = await Promise.all([
+      this.lireProfil(utilisateur),
+      this.permissions.ecarts(utilisateur),
+    ]);
+    // Rôle du jeton, comme @Permission(…) : l'interface montre ce que le serveur acceptera.
+    return {
+      ...profil,
+      permissions: actionsPermises(utilisateur.role, ecarts),
+    };
+  }
+
+  private lireProfil({ id, entrepriseId }: UtilisateurConnecte) {
     return this.prisma.avecEntreprise(entrepriseId, (tx) =>
       tx.utilisateur.findUniqueOrThrow({
         where: { id },
