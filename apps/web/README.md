@@ -17,8 +17,8 @@ Installation : voir le [README principal](../../README.md). Commandes à lancer 
 
 | Dossier | Contenu |
 | --- | --- |
-| `app/` | Démarrage, routes, session, écrans globaux (chargement, page introuvable…) |
-| `features/<fonctionnalité>/` | Pages et composants d'une seule fonctionnalité (`auth`, `accueil`…) |
+| `app/` | Démarrage, routes, session, thème, cadre des écrans connectés (`cadre/`), écrans globaux (chargement, page introuvable, accès refusé…) |
+| `features/<fonctionnalité>/` | Pages et composants d'une seule fonctionnalité (`auth`, `accueil`, `profil`…) |
 | `shared/` | Ce que plusieurs fonctionnalités utilisent : `ui/` (shadcn, généré), `components/`, `lib/` |
 | `i18n/` | Configuration des langues et textes (`locales/`) |
 | `test/` | Préparation des tests et outils partagés (fausse API, montage de l'application) |
@@ -27,10 +27,13 @@ Un fichier vit dans sa fonctionnalité ; il monte dans `shared/` seulement quand
 
 ## Règles
 
-- **Pages** : chacune est téléchargée à sa première ouverture (`lazy` dans `src/app/routes.tsx`, en forme fonction) ; une nouvelle page s'ajoute de la même façon.
+- **Pages** : chacune est téléchargée à sa première ouverture (`lazy` dans `src/app/routes.tsx`, en forme fonction) ; une nouvelle page s'ajoute de la même façon. Un écran connecté se range sous le cadre ; sa section du menu = une ligne dans `SECTIONS` (`src/app/cadre/navigation.tsx`), avec l'action exigée.
+- **Permissions** : `usePeut('articles.gerer')` cache un bouton ; `<RoutePermise action="…">` affiche « Accès refusé » sur un écran interdit. Pour l'affichage seulement : l'API vérifie toujours.
+- **Mise en page** : `TitrePage` (icône Océan) en haut de chaque écran, `Carte` pour chaque bloc ; verre et reflet tirés de `src/shared/lib/effets.ts` (opaques si le système demande moins de transparence).
 - **Textes** : jamais en dur ; une clé dans `src/i18n/locales/fr.json` et `en.json`, affichée avec `t('ecran.cle')`.
 - **Documents légaux** : trop longs pour `fr.json`, ils sont dans `src/features/legal/documents.fr.ts` et `.en.ts` (même forme imposée par le type).
 - **Langues** : en ajouter une = une ligne dans `src/i18n/langues.ts` + un fichier `src/i18n/locales/xx.json` (+ ses documents légaux).
-- **Couleurs** (`src/index.css`) : `variant="action"` (orange) une seule fois par écran ; `text-lien` pour les liens ; `bg-ia` pour l'IA ; `bg-succes`, `bg-alerte`, `bg-erreur`, `bg-info` toujours avec une icône.
+- **Couleurs** (`src/index.css`) : uniquement celles du thème, pour les modes clair et sombre (un test de garde refuse `bg-white`, `text-gray-500`, `#…`). `variant="action"` (orange) une seule fois par écran ; `text-lien` pour les liens ; `bg-ia` (violet) pour l'IA et les éléments distinctifs ; orange et violet aussi en décor flou ; `bg-succes`, `bg-alerte`, `bg-erreur`, `bg-info` seulement pour un état, toujours avec une icône.
+- **Préférences** : la langue et le mode d'affichage du profil font référence ; `choisirTheme` (`src/app/theme.ts`) les applique et les garde dans le navigateur.
 - **Accessibilité** : clavier, étiquettes sur les champs, `alt` sur les images.
 - **Imports** : `@/` = `src/`.
