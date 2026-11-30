@@ -4,6 +4,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Patch,
   Post,
   Req,
   Res,
@@ -25,7 +26,9 @@ import { minutes, Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { type Provenance, ProvenanceRequete } from '../journal/journal.js';
 import { AuthService } from './auth.service.js';
+import { ChangerMotDePasseDto } from './dto/changer-mot-de-passe.dto.js';
 import { ConnexionDto } from './dto/connexion.dto.js';
+import { ModifierProfilDto } from './dto/modifier-profil.dto.js';
 import { InscriptionDto } from './dto/inscription.dto.js';
 import { MotDePasseOublieDto } from './dto/mot-de-passe-oublie.dto.js';
 import { NouveauMotDePasseDto } from './dto/nouveau-mot-de-passe.dto.js';
@@ -220,5 +223,43 @@ export class AuthController {
   @ApiUnauthorizedResponse({ description: 'NON_AUTHENTIFIE' })
   moi(@UtilisateurCourant() utilisateur: UtilisateurConnecte) {
     return this.auth.moi(utilisateur);
+  }
+
+  // Son propre profil : aucune permission exigée, chacun ne modifie que le sien (l'identité vient du jeton).
+  @Patch('moi')
+  @ApiCookieAuth(COOKIE_ACCES)
+  @ApiOkResponse({
+    description: 'Profil modifié (même réponse que GET /auth/moi)',
+  })
+  @ApiBadRequestResponse({ description: 'DONNEES_INVALIDES' })
+  @ApiUnauthorizedResponse({ description: 'NON_AUTHENTIFIE' })
+  modifierProfil(
+    @UtilisateurCourant() utilisateur: UtilisateurConnecte,
+    @Body() dto: ModifierProfilDto,
+    @ProvenanceRequete() provenance: Provenance,
+  ) {
+    return this.auth.modifierProfil(utilisateur, dto, provenance);
+  }
+
+  @Throttle({ default: { limit: 5, ttl: minutes(15) } }) // empêche de deviner le mot de passe actuel
+  @Post('moi/mot-de-passe')
+  @HttpCode(HttpStatus.OK)
+  @ApiCookieAuth(COOKIE_ACCES)
+  @ApiOkResponse({
+    description:
+      'Mot de passe changé ; les autres sessions sont fermées, celle-ci reste ouverte',
+  })
+  @ApiBadRequestResponse({
+    description:
+      'MOT_DE_PASSE_ACTUEL_INCORRECT, MOT_DE_PASSE_IDENTIQUE, MOT_DE_PASSE_TROP_FAIBLE ou DONNEES_INVALIDES',
+  })
+  @ApiConflictResponse({ description: 'MOT_DE_PASSE_DEJA_CHANGE' })
+  @ApiUnauthorizedResponse({ description: 'NON_AUTHENTIFIE' })
+  changerMotDePasse(
+    @UtilisateurCourant() utilisateur: UtilisateurConnecte,
+    @Body() dto: ChangerMotDePasseDto,
+    @ProvenanceRequete() provenance: Provenance,
+  ) {
+    return this.auth.changerMotDePasse(utilisateur, dto, provenance);
   }
 }

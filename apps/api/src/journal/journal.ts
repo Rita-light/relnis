@@ -12,6 +12,8 @@ export const ACTIONS_JOURNAL = [
   'auth.deconnexion',
   'auth.mot_de_passe_reinitialise',
   'auth.reutilisation_detectee',
+  'utilisateur.profil_modifie',
+  'utilisateur.mot_de_passe_change',
 ] as const;
 
 export type ActionJournal = (typeof ACTIONS_JOURNAL)[number];

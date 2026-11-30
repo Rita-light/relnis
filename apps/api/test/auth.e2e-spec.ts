@@ -740,6 +740,136 @@ describe('Authentification (e2e)', () => {
     });
   });
 
+  describe('Mon profil', () => {
+    const modifierProfil = (acces: string, corps: object) =>
+      serveur()
+        .patch('/api/v1/auth/moi')
+        .set(SANS_LIMITE)
+        .set('Cookie', `relnis_acces=${acces}`)
+        .send(corps);
+    const changerMotDePasse = (
+      acces: string,
+      motDePasseActuel: string,
+      nouveauMotDePasse: string,
+    ) =>
+      serveur()
+        .post('/api/v1/auth/moi/mot-de-passe')
+        .set(SANS_LIMITE)
+        .set('Cookie', `relnis_acces=${acces}`)
+        .send({ motDePasseActuel, nouveauMotDePasse });
+    const ACTUEL = 'un-mot-de-passe-solide'; // celui de nouvelleInscription()
+    const NOUVEAU = 'un-tout-nouveau-mot-de-passe';
+
+    it('modifie prénom, langue et thème ; seuls les champs changés vont au journal', async () => {
+      const { courriel, acces } = await sessionOuverte();
+
+      const res = await modifierProfil(acces, {
+        prenom: 'Marion',
+        nom: 'Tremblay', // inchangé
+        langue: 'en',
+        theme: 'SOMBRE',
+      }).expect(200);
+
+      // Même réponse que GET /auth/moi : l'interface se met à jour d'un coup.
+      expect(res.body).toMatchObject({
+        prenom: 'Marion',
+        nom: 'Tremblay',
+        langue: 'en',
+        theme: 'SOMBRE',
+      });
+      expect(res.body.permissions).toContain('utilisateurs.gerer');
+      const ligne = (await journalDe(courriel)).find(
+        (l) => l.action === 'utilisateur.profil_modifie',
+      );
+      expect(ligne?.valeurAvant).toEqual({
+        prenom: 'Marie',
+        langue: 'fr',
+        theme: 'SYSTEME',
+      });
+      expect(ligne?.valeurApres).toEqual({
+        prenom: 'Marion',
+        langue: 'en',
+        theme: 'SOMBRE',
+      });
+    });
+
+    it("sans changement réel, rien n'est écrit au journal", async () => {
+      const { courriel, acces } = await sessionOuverte();
+      await modifierProfil(acces, { prenom: 'Marie', langue: 'fr' }).expect(
+        200,
+      );
+      expect(await actionsDe(courriel)).not.toContain(
+        'utilisateur.profil_modifie',
+      );
+    });
+
+    it.each([
+      ['une langue inconnue', { langue: 'de' }],
+      ['un thème inconnu', { theme: 'ROSE' }],
+      ['un prénom vide', { prenom: '   ' }],
+      ['son rôle', { role: 'ADMINISTRATEUR' }],
+      ['son courriel', { courriel: 'autre@exemple.ca' }],
+      ['son entreprise', { entrepriseId: randomUUID() }],
+    ])('refuse %s (400)', async (_, corps) => {
+      const { acces } = await sessionOuverte();
+      const res = await modifierProfil(acces, corps).expect(400);
+      expect(res.body.code).toBe('DONNEES_INVALIDES');
+    });
+
+    it('exige d’être connecté (401)', async () => {
+      await serveur()
+        .patch('/api/v1/auth/moi')
+        .send({ prenom: 'Intrus' })
+        .expect(401);
+    });
+
+    it('change le mot de passe : les autres sessions sont fermées, celle-ci reste ouverte', async () => {
+      const {
+        courriel,
+        acces,
+        jeton: renouvellementIci,
+      } = await sessionOuverte();
+      const ailleurs = await connecter(courriel, ACTUEL).expect(200);
+      const renouvellementAilleurs =
+        valeurCookie(ailleurs, 'relnis_renouvellement') ?? '';
+
+      const res = await changerMotDePasse(acces, ACTUEL, NOUVEAU).expect(200);
+
+      expect(res.body).toEqual({
+        motDePasseModifie: true,
+        autresSessionsFermees: 1,
+      });
+      await moi(acces).expect(200); // cette session continue
+      await renouveler(renouvellementIci).expect(200);
+      await renouveler(renouvellementAilleurs).expect(401); // l'autre est fermée
+      await connecter(courriel, ACTUEL).expect(401);
+      await connecter(courriel, NOUVEAU).expect(200);
+      expect(await actionsDe(courriel)).toContain(
+        'utilisateur.mot_de_passe_change',
+      );
+    });
+
+    it('refuse un mot de passe actuel incorrect, sans rien changer', async () => {
+      const { courriel, acces } = await sessionOuverte();
+      const res = await changerMotDePasse(
+        acces,
+        'pas-le-bon-mot-de-passe',
+        NOUVEAU,
+      ).expect(400);
+      expect(res.body.code).toBe('MOT_DE_PASSE_ACTUEL_INCORRECT');
+      await connecter(courriel, ACTUEL).expect(200);
+    });
+
+    it.each([
+      ['identique à l’actuel', ACTUEL, 'MOT_DE_PASSE_IDENTIQUE'],
+      ['trop faible', 'aaaaaaaaaaaa', 'MOT_DE_PASSE_TROP_FAIBLE'],
+    ])('refuse un nouveau mot de passe %s', async (_, nouveau, code) => {
+      const { acces } = await sessionOuverte();
+      const res = await changerMotDePasse(acces, ACTUEL, nouveau).expect(400);
+      expect(res.body.code).toBe(code);
+    });
+  });
+
   describe("Journal d'audit", () => {
     it('inscrit inscription, vérification et connexion, avec leur provenance', async () => {
       const { courriel, motDePasse } = await compteVerifie();
