@@ -38,8 +38,28 @@ model Entreprise {
   modifieLe     DateTime @updatedAt @map("modifie_le") @db.Timestamptz(3)
 
   utilisateurs Utilisateur[]
+  permissions  Permission[]
 
   @@map("entreprises")
+}
+
+/// Écart d'une entreprise à la grille par défaut (src/permissions/grille.ts) : sans ligne, le défaut s'applique.
+/// Un écart ne touche que son rôle ; les verrous l'emportent toujours.
+model Permission {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  entrepriseId String   @map("entreprise_id") @db.Uuid
+  role         Role
+  /// Nom d'une action du catalogue (ex. couts.voir) ; une action inconnue est ignorée.
+  action       String   @db.VarChar(64)
+  autorise     Boolean
+  creeLe       DateTime @default(now()) @map("cree_le") @db.Timestamptz(3)
+  modifieLe    DateTime @updatedAt @map("modifie_le") @db.Timestamptz(3)
+
+  entreprise Entreprise @relation(fields: [entrepriseId], references: [id], onDelete: Restrict)
+
+  // Une seule ligne par case de la grille ; sert aussi d'index pour lire les écarts d'une entreprise.
+  @@unique([entrepriseId, role, action])
+  @@map("permissions")
 }
 
 /// Jamais supprimé : désactivé (actif = false).
