@@ -152,15 +152,38 @@
     "preliminaire": "Preliminary version: this text describes the application as it is today. It will be completed and validated before going live.",
     "miseAJour": "Last updated: {{date}}"
   },
+  "cadre": {
+    "allerAuContenu": "Skip to content",
+    "menu": {
+      "titre": "Main menu",
+      "ouvrir": "Open the menu",
+      "fermer": "Close the menu",
+      "accueil": "Home"
+    },
+    "profil": {
+      "ouvrir": "{{nom}}'s account",
+      "seDeconnecter": "Sign out"
+    }
+  },
+  "roles": {
+    "ADMINISTRATEUR": "Administrator",
+    "GESTIONNAIRE": "Manager",
+    "EMPLOYE": "Employee",
+    "COMPTABLE": "Accountant"
+  },
   "accueil": {
     "titre": "Home",
     "bonjour": "Hello {{prenom}}",
-    "bientot": "The dashboard is coming soon.",
-    "seDeconnecter": "Sign out"
+    "bientot": "The dashboard is coming soon."
   },
   "introuvable": {
     "titre": "Page not found",
     "texte": "This address does not lead to any page.",
+    "retour": "Back to home"
+  },
+  "accesRefuse": {
+    "titre": "Access denied",
+    "texte": "Your role does not allow you to open this screen. Ask an administrator if you need it.",
     "retour": "Back to home"
   },
   "piedDePage": {

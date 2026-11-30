@@ -152,15 +152,38 @@
     "preliminaire": "Version préliminaire : ce texte décrit l'application telle qu'elle est aujourd'hui. Il sera complété et validé avant la mise en production.",
     "miseAJour": "Dernière mise à jour : {{date}}"
   },
+  "cadre": {
+    "allerAuContenu": "Aller au contenu",
+    "menu": {
+      "titre": "Menu principal",
+      "ouvrir": "Ouvrir le menu",
+      "fermer": "Fermer le menu",
+      "accueil": "Accueil"
+    },
+    "profil": {
+      "ouvrir": "Compte de {{nom}}",
+      "seDeconnecter": "Se déconnecter"
+    }
+  },
+  "roles": {
+    "ADMINISTRATEUR": "Administrateur",
+    "GESTIONNAIRE": "Gestionnaire",
+    "EMPLOYE": "Employé",
+    "COMPTABLE": "Comptable"
+  },
   "accueil": {
     "titre": "Accueil",
     "bonjour": "Bonjour {{prenom}}",
-    "bientot": "Le tableau de bord arrive bientôt.",
-    "seDeconnecter": "Se déconnecter"
+    "bientot": "Le tableau de bord arrive bientôt."
   },
   "introuvable": {
     "titre": "Page introuvable",
     "texte": "Cette adresse ne mène à aucune page.",
+    "retour": "Retour à l'accueil"
+  },
+  "accesRefuse": {
+    "titre": "Accès refusé",
+    "texte": "Votre rôle ne permet pas d'ouvrir cet écran. Demandez à un administrateur si vous en avez besoin.",
     "retour": "Retour à l'accueil"
   },
   "piedDePage": {

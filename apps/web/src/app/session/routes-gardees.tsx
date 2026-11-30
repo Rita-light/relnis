@@ -1,7 +1,8 @@
 import { Navigate, Outlet, useLocation } from 'react-router'
+import { AccesRefuse } from '@/app/acces-refuse'
 import { Chargement } from '@/app/chargement'
 import { ServiceIndisponible } from '@/app/service-indisponible'
-import { useSession } from './contexte-session'
+import { usePeut, useSession } from './contexte-session'
 
 /** Pages réservées aux personnes connectées ; sinon, direction la connexion. */
 export function RoutePrivee() {
@@ -16,6 +17,11 @@ export function RoutePrivee() {
     return <Navigate to="/connexion" replace state={{ depuis: pathname }} />
   }
   return <Outlet />
+}
+
+/** Écrans réservés à une action (à placer sous RoutePrivee) ; sinon, « Accès refusé ». */
+export function RoutePermise({ action }: { action: string }) {
+  return usePeut(action) ? <Outlet /> : <AccesRefuse />
 }
 
 /** Pages pour les visiteurs (connexion, inscription…) ; une personne connectée repart où elle allait. */

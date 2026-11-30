@@ -76,10 +76,18 @@ export const routes: RouteObject[] = [
       {
         element: <RoutePrivee />,
         children: [
-          { path: '/', lazy: async () => ({ Component: (await import('@/features/accueil/accueil')).Accueil }) },
+          {
+            // Cadre commun (menu, barre du haut) de tous les écrans connectés.
+            lazy: async () => ({ Component: (await import('./cadre/cadre-application')).CadreApplication }),
+            children: [
+              { path: '/', lazy: async () => ({ Component: (await import('@/features/accueil/accueil')).Accueil }) },
+              // Écran réservé à une action : { element: <RoutePermise action="…" />, children: [ … ] }.
+              // Adresse inconnue : dans le cadre (sans session, RoutePrivee renvoie d'abord à la connexion).
+              { path: '*', element: <PageIntrouvable /> },
+            ],
+          },
         ],
       },
-      { path: '*', element: <PageIntrouvable /> },
     ],
   },
 ]

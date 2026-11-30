@@ -12,6 +12,8 @@ export interface Utilisateur {
   langue: string
   theme: 'CLAIR' | 'SOMBRE' | 'SYSTEME'
   entreprise: { id: string; nom: string }
+  /** Actions permises à son rôle (grille de l'API, écarts de l'entreprise compris). */
+  permissions: string[]
 }
 
 export type EtatSession =
@@ -35,4 +37,19 @@ export function useSession(): Session {
   const session = use(ContexteSession)
   if (!session) throw new Error('useSession doit être utilisé sous <FournisseurSession>')
   return session
+}
+
+/**
+ * Une fonction peut(action) pour la personne connectée (ex. peut('articles.gerer')).
+ * Pour l'affichage seulement (cacher un bouton, un menu) : le serveur vérifie toujours.
+ */
+export function usePermissions(): (action: string) => boolean {
+  const { etat } = useSession()
+  const permises = etat.statut === 'connecte' ? etat.utilisateur.permissions : []
+  return (action) => permises.includes(action)
+}
+
+/** La personne connectée peut-elle faire cette action ? (raccourci de usePermissions) */
+export function usePeut(action: string): boolean {
+  return usePermissions()(action)
 }
