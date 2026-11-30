@@ -32,7 +32,7 @@ const CHAMPS_PERSONNELS = ['courriel', 'prenom', 'nom', 'nomEntreprise'] as cons
 const remplis = (valeurs: (string | undefined)[]) => valeurs.filter((v): v is string => !!v)
 
 export function Inscription() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const naviguer = useNavigate()
   const [erreurApi, setErreurApi] = useState<unknown>(null)
   // Mot de passe que l'API a jugé trop faible : filet de sécurité, c'est elle qui a le dernier mot
@@ -54,7 +54,9 @@ export function Inscription() {
   const soumettre = handleSubmit(async (valeurs) => {
     setErreurApi(null)
     try {
-      await appelerApi('/auth/inscription', { methode: 'POST', corps: valeurs, sansRenouvellement: true })
+      // La langue de l'écran devient celle du profil (référence une fois connectée).
+      const corps = { ...valeurs, langue: i18n.resolvedLanguage }
+      await appelerApi('/auth/inscription', { methode: 'POST', corps, sansRenouvellement: true })
       void naviguer('/courriel-envoye', { state: { courriel: valeurs.courriel } })
     } catch (erreur) {
       // Courriel déjà pris : l'erreur va sous le champ concerné, qui reçoit le focus.

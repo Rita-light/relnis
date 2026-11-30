@@ -11,7 +11,7 @@
 
 Savoir ce qu'on a en stock, où, et quand recommander, avec une trace de chaque modification. Pensé d'abord pour les entrepreneurs et artisans du Québec, dont le matériel est réparti entre un entrepôt et des camions.
 
-> **État : en développement — phase 0 (fondations).**
+> **État : en développement — phase 1 (le cœur).**
 
 ## Version 1
 
@@ -68,8 +68,8 @@ Détails : [apps/api](apps/api/README.md) · [apps/web](apps/web/README.md)
 
 | Phase | Contenu |
 | --- | --- |
-| **0 — Fondations** (en cours) | Inscription, connexion, isolation, permissions, journal d'audit |
-| 1 — Le cœur | Articles, emplacements, mouvements, approbations |
+| 0 — Fondations ✅ | Inscription, connexion, isolation, permissions, journal d'audit |
+| **1 — Le cœur** (en cours) | Cadre et profil, articles, emplacements, mouvements, approbations |
 | 2 — Le terrain | Comptages, fournisseurs, commandes |
 | 3 — L'IA | Lecture des factures |
 | 4 — Vue d'ensemble | Tableau de bord, rapports |

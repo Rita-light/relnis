@@ -19,7 +19,9 @@ import {
 } from '../prisma/prisma.service.js';
 import { executerLot } from '../redis/executer-lot.js';
 import { RedisService } from '../redis/redis.service.js';
+import { ChangerMotDePasseDto } from './dto/changer-mot-de-passe.dto.js';
 import { ConnexionDto } from './dto/connexion.dto.js';
+import { ModifierProfilDto } from './dto/modifier-profil.dto.js';
 import { InscriptionDto } from './dto/inscription.dto.js';
 import { hacherJeton } from './hacher-jeton.js';
 import { JetonsService } from './jetons.service.js';
@@ -429,6 +431,134 @@ export class AuthService {
     };
   }
 
+  /** Prénom, nom, langue, thème : seuls les champs qui changent sont écrits et journalisés. */
+  async modifierProfil(
+    utilisateur: UtilisateurConnecte,
+    dto: ModifierProfilDto,
+    provenance: Provenance,
+  ) {
+    await this.prisma.avecEntreprise(utilisateur.entrepriseId, async (tx) => {
+      const avant = await tx.utilisateur.findUniqueOrThrow({
+        where: { id: utilisateur.id },
+        select: { prenom: true, nom: true, langue: true, theme: true },
+      });
+      const changes = (Object.keys(avant) as (keyof typeof avant)[]).filter(
+        (champ) => dto[champ] !== undefined && dto[champ] !== avant[champ],
+      );
+      if (changes.length === 0) return; // rien à écrire, rien à journaliser
+
+      const nouveau = Object.fromEntries(changes.map((c) => [c, dto[c]]));
+      await tx.utilisateur.update({
+        where: { id: utilisateur.id },
+        data: nouveau,
+      });
+      await enregistrerAuJournal(
+        tx,
+        {
+          entrepriseId: utilisateur.entrepriseId,
+          utilisateurId: utilisateur.id,
+          role: utilisateur.role,
+          action: 'utilisateur.profil_modifie',
+          tableConcernee: 'utilisateurs',
+          ligneId: utilisateur.id,
+          valeurAvant: Object.fromEntries(changes.map((c) => [c, avant[c]])),
+          valeurApres: nouveau,
+        },
+        provenance,
+      );
+    });
+    return this.moi(utilisateur);
+  }
+
+  /**
+   * Change le mot de passe de la personne connectée (l'actuel le prouve).
+   * Les autres sessions sont fermées ; celle-ci reste ouverte.
+   */
+  async changerMotDePasse(
+    utilisateur: UtilisateurConnecte,
+    { motDePasseActuel, nouveauMotDePasse }: ChangerMotDePasseDto,
+    provenance: Provenance,
+  ) {
+    const personne = await this.systeme.utilisateur.findUniqueOrThrow({
+      where: { id: utilisateur.id },
+      include: { entreprise: { select: { nom: true } } },
+    });
+    if (!(await verify(personne.motDePasseHache, motDePasseActuel))) {
+      throw new ErreurApi(
+        HttpStatus.BAD_REQUEST,
+        'MOT_DE_PASSE_ACTUEL_INCORRECT',
+        'Le mot de passe actuel est incorrect',
+      );
+    }
+    if (nouveauMotDePasse === motDePasseActuel) {
+      throw new ErreurApi(
+        HttpStatus.BAD_REQUEST,
+        'MOT_DE_PASSE_IDENTIQUE',
+        "Le nouveau mot de passe doit être différent de l'actuel",
+      );
+    }
+    exigerMotDePasseSolide(
+      nouveauMotDePasse,
+      indicesPersonnels(
+        personne.courriel,
+        personne.prenom,
+        personne.nom,
+        personne.entreprise.nom,
+      ),
+    );
+    const motDePasseHache = await hash(nouveauMotDePasse, OPTIONS_ARGON2);
+
+    const fermees = await this.systeme.$transaction(async (tx) => {
+      // Condition sur l'ancien haché : deux changements simultanés ne passent pas tous les deux.
+      const { count } = await tx.utilisateur.updateMany({
+        where: { id: personne.id, motDePasseHache: personne.motDePasseHache },
+        data: { motDePasseHache },
+      });
+      if (count === 0) {
+        throw new ErreurApi(
+          HttpStatus.CONFLICT,
+          'MOT_DE_PASSE_DEJA_CHANGE',
+          'Le mot de passe vient de changer : reconnectez-vous',
+        );
+      }
+      const autres = await tx.session.findMany({
+        where: {
+          utilisateurId: personne.id,
+          fermeeLe: null,
+          id: { not: utilisateur.sessionId },
+        },
+        select: { id: true },
+      });
+      const ids = autres.map((s) => s.id);
+      await enregistrerAuJournal(
+        tx,
+        {
+          entrepriseId: utilisateur.entrepriseId,
+          utilisateurId: utilisateur.id,
+          role: utilisateur.role,
+          action: 'utilisateur.mot_de_passe_change',
+          tableConcernee: 'utilisateurs',
+          ligneId: utilisateur.id,
+          valeurApres: { autresSessionsFermees: ids.length },
+        },
+        provenance,
+      );
+      // Redis d'abord (refus immédiat) ; s'il échoue, la transaction est annulée.
+      await this.revoquerSessions(ids);
+      await tx.session.updateMany({
+        where: { id: { in: ids } },
+        data: {
+          fermeeLe: new Date(),
+          motifFermeture: MotifFermeture.MOT_DE_PASSE_CHANGE,
+        },
+      });
+      return ids.length;
+    });
+
+    await this.redis.del(cleEchecs(personne.courriel)); // échecs d'avant oubliés
+    return { motDePasseModifie: true, autresSessionsFermees: fermees };
+  }
+
   private lireProfil({ id, entrepriseId }: UtilisateurConnecte) {
     return this.prisma.avecEntreprise(entrepriseId, (tx) =>
       tx.utilisateur.findUniqueOrThrow({
@@ -458,8 +588,9 @@ export class AuthService {
     let utilisateur;
     try {
       utilisateur = await this.systeme.$transaction(async (tx) => {
+        // Langue de l'inscription : celle de l'administrateur et, par défaut, de son entreprise.
         const entreprise = await tx.entreprise.create({
-          data: { nom: dto.nomEntreprise },
+          data: { nom: dto.nomEntreprise, langue: dto.langue },
         });
         const administrateur = await tx.utilisateur.create({
           data: {
@@ -469,6 +600,7 @@ export class AuthService {
             courriel: dto.courriel,
             motDePasseHache,
             role: Role.ADMINISTRATEUR,
+            langue: dto.langue,
           },
         });
         await enregistrerAuJournal(

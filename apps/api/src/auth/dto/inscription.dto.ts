@@ -1,9 +1,11 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
   Equals,
   IsEmail,
+  IsIn,
   IsNotEmpty,
+  IsOptional,
   IsString,
   MaxLength,
   MinLength,
@@ -12,6 +14,7 @@ import {
   courrielNormalise,
   sansEspacesAutour,
 } from '../../commun/transformations.js';
+import { LANGUES } from './modifier-profil.dto.js';
 
 /** Règles du mot de passe, communes à l'inscription et à la réinitialisation. */
 export const MOT_DE_PASSE_MIN = 12;
@@ -59,6 +62,12 @@ export class InscriptionDto {
   @MinLength(MOT_DE_PASSE_MIN)
   @MaxLength(MOT_DE_PASSE_MAX)
   motDePasse: string;
+
+  // Langue de l'interface au moment de l'inscription : celle du profil ensuite (français si absente).
+  @ApiPropertyOptional({ enum: LANGUES, example: 'fr' })
+  @IsOptional()
+  @IsIn(LANGUES)
+  langue?: (typeof LANGUES)[number];
 
   // Consentement obligatoire (Loi 25) : seule la valeur true est acceptée.
   @ApiProperty({

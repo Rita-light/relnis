@@ -36,6 +36,7 @@ export const MARIE: Utilisateur = {
   langue: 'fr',
   theme: 'SYSTEME',
   entreprise: { id: 'e-1', nom: 'Plomberie Tremblay' },
+  permissions: ['stock.voir', 'articles.gerer', 'utilisateurs.gerer', 'entreprise.parametrer'], // un extrait
 }
 
 type Gestionnaire = (corps: unknown) => Response | Promise<Response>
