@@ -6,6 +6,7 @@ import { minutes, ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { AuthModule } from './auth/auth.module.js';
 import { DOSSIER_MODELES } from './courriels/dossier-modeles.js';
+import { PermissionsModule } from './permissions/permissions.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { RedisService } from './redis/redis.service.js';
@@ -35,6 +36,7 @@ import { SanteModule } from './sante/sante.module.js';
     }),
     PrismaModule, // accès à la base (global)
     RedisModule, // client Redis (global)
+    PermissionsModule, // grille des permissions et @Permission(…) (global)
     // Limite de débit par adresse IP, compteurs dans Redis. Plus strict sur certaines routes (@Throttle).
     ThrottlerModule.forRootAsync({
       inject: [RedisService],
