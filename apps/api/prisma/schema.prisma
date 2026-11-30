@@ -39,6 +39,7 @@ model Entreprise {
 
   utilisateurs Utilisateur[]
   permissions  Permission[]
+  journal      JournalAudit[]
 
   @@map("entreprises")
 }
@@ -82,10 +83,12 @@ model Utilisateur {
   creeLe                DateTime  @default(now()) @map("cree_le") @db.Timestamptz(3)
   modifieLe             DateTime  @updatedAt @map("modifie_le") @db.Timestamptz(3)
 
-  entreprise Entreprise @relation(fields: [entrepriseId], references: [id], onDelete: Restrict)
+  entreprise Entreprise     @relation(fields: [entrepriseId], references: [id], onDelete: Restrict)
   jetons     Jeton[]
   sessions   Session[]
+  journal    JournalAudit[]
 
+  @@unique([id, entrepriseId])
   @@index([entrepriseId])
   @@map("utilisateurs")
 }
@@ -146,4 +149,33 @@ model Session {
 
   @@index([utilisateurId])
   @@map("sessions")
+}
+
+/// Journal d'audit : qui a fait quoi, quand, d'où. Ajout seulement : la base refuse toute
+/// modification ou suppression (triggers). Écrit dans la même transaction que l'action.
+model JournalAudit {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  entrepriseId   String   @map("entreprise_id") @db.Uuid
+  /// Null : action du système (tâche automatique), sans personne connectée.
+  utilisateurId  String?  @map("utilisateur_id") @db.Uuid
+  /// Rôle au moment de l'action (il peut changer ensuite).
+  role           Role?
+  /// Ex. connexion, utilisateur.role_change.
+  action         String   @db.VarChar(64)
+  tableConcernee String?  @map("table_concernee") @db.VarChar(64)
+  ligneId        String?  @map("ligne_id") @db.Uuid
+  /// Sans secret (mot de passe haché, jetons) : retirés avant l'écriture.
+  valeurAvant    Json?    @map("valeur_avant")
+  valeurApres    Json?    @map("valeur_apres")
+  adresseIp      String?  @map("adresse_ip") @db.VarChar(45)
+  appareil       String?  @db.VarChar(255)
+  creeLe         DateTime @default(now()) @map("cree_le") @db.Timestamptz(3)
+
+  entreprise  Entreprise   @relation(fields: [entrepriseId], references: [id], onDelete: Restrict)
+  utilisateur Utilisateur? @relation(fields: [utilisateurId, entrepriseId], references: [id, entrepriseId], onDelete: Restrict, onUpdate: Restrict)
+
+  // Consultation par entreprise, du plus récent au plus ancien.
+  @@index([entrepriseId, creeLe(sort: Desc)])
+  @@index([utilisateurId])
+  @@map("journal_audit")
 }

@@ -124,6 +124,15 @@ describe('Authentification (e2e)', () => {
   const sessionDe = (courriel: string) =>
     prisma.session.findFirstOrThrow({ where: { utilisateur: { courriel } } });
 
+  // Le journal d'un compte, du plus ancien au plus récent.
+  const journalDe = (courriel: string) =>
+    prisma.journalAudit.findMany({
+      where: { utilisateur: { courriel } },
+      orderBy: [{ creeLe: 'asc' }, { id: 'asc' }],
+    });
+  const actionsDe = async (courriel: string) =>
+    (await journalDe(courriel)).map((ligne) => ligne.action);
+
   // Démarre l'API une fois, avec les mêmes réglages que main.ts, mais la boîte en mémoire.
   beforeAll(async () => {
     const module = await Test.createTestingModule({ imports: [AppModule] })
@@ -154,6 +163,16 @@ describe('Authentification (e2e)', () => {
       where: { courriel: { in: courrielsCrees } },
     });
     const ids = utilisateurs.map((u) => u.id);
+    // Le journal refuse toute suppression : un superutilisateur (local, CI) suspend ses triggers
+    // le temps d'une transaction. Aucun rôle de l'API ne le peut.
+    await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SET LOCAL session_replication_role = replica`;
+      await tx.journalAudit.deleteMany({
+        where: {
+          entrepriseId: { in: utilisateurs.map((u) => u.entrepriseId) },
+        },
+      });
+    });
     await prisma.session.deleteMany({ where: { utilisateurId: { in: ids } } });
     await prisma.jeton.deleteMany({ where: { utilisateurId: { in: ids } } });
     await prisma.utilisateur.deleteMany({ where: { id: { in: ids } } });
@@ -439,6 +458,11 @@ describe('Authentification (e2e)', () => {
       await renouveler(nouveau).expect(401);
       // Et le jeton d'accès en cours est refusé tout de suite (le voleur pourrait l'avoir aussi).
       await moi(acces).expect(401);
+      // Inscrit au journal, avec la session concernée.
+      const vol = (await journalDe(courriel)).find(
+        (ligne) => ligne.action === 'auth.reutilisation_detectee',
+      );
+      expect(vol?.ligneId).toBe(session.id);
     });
 
     it('refuse une session inactive depuis plus de 7 jours', async () => {
@@ -497,6 +521,27 @@ describe('Authentification (e2e)', () => {
       const session = await sessionDe(courriel);
       expect(session.motifFermeture).toBe('DECONNEXION');
       await renouveler(jeton).expect(401);
+    });
+
+    it('déconnexion en panne : erreur, mais les cookies sont quand même effacés', async () => {
+      const { jeton } = await sessionOuverte();
+      // La base échoue au moment de fermer la session (et d'écrire au journal).
+      vi.spyOn(systeme, '$transaction').mockRejectedValueOnce(
+        new Error('panne simulée'),
+      );
+
+      const res = await serveur()
+        .post('/api/v1/auth/deconnexion')
+        .set('Cookie', `relnis_renouvellement=${jeton}`)
+        .expect(500);
+
+      // Ce navigateur perd ses jetons : la session ne pourra pas revivre depuis lui.
+      expect(
+        cookies(res).find((c) => c.startsWith('relnis_renouvellement=')),
+      ).toMatch(/1970/);
+      expect(cookies(res).find((c) => c.startsWith('relnis_acces='))).toMatch(
+        /1970/,
+      );
     });
 
     it("après la déconnexion, l'ancien cookie d'accès est refusé tout de suite (pas dans 15 min)", async () => {
@@ -566,6 +611,11 @@ describe('Authentification (e2e)', () => {
       expect((await sessionDe(courriel)).motifFermeture).toBe(
         'MOT_DE_PASSE_CHANGE',
       );
+      // Inscrit au journal, avec le nombre de sessions fermées, sans le mot de passe.
+      const ligne = (await journalDe(courriel)).find(
+        (l) => l.action === 'auth.mot_de_passe_reinitialise',
+      );
+      expect(ligne?.valeurApres).toEqual({ sessionsFermees: 1 });
     });
 
     it('une connexion en cours ne survit pas à une réinitialisation simultanée', async () => {
@@ -687,6 +737,73 @@ describe('Authentification (e2e)', () => {
       await connecter(donnees.courriel, 'un-tout-nouveau-mot-de-passe').expect(
         200,
       );
+    });
+  });
+
+  describe("Journal d'audit", () => {
+    it('inscrit inscription, vérification et connexion, avec leur provenance', async () => {
+      const { courriel, motDePasse } = await compteVerifie();
+      await serveur()
+        .post('/api/v1/auth/connexion')
+        .set(SANS_LIMITE)
+        .set('User-Agent', 'Navigateur de test')
+        .send({ courriel, motDePasse })
+        .expect(200);
+
+      const journal = await journalDe(courriel);
+      expect(journal.map((l) => l.action)).toEqual([
+        'auth.inscription',
+        'auth.courriel_verifie',
+        'auth.connexion',
+      ]);
+      const connexion = journal[2];
+      expect(connexion).toMatchObject({
+        role: 'ADMINISTRATEUR',
+        tableConcernee: 'sessions',
+        ligneId: (await sessionDe(courriel)).id,
+        appareil: 'Navigateur de test',
+      });
+      expect(connexion.adresseIp).toBeTruthy();
+    });
+
+    it("l'inscription garde les champs choisis, jamais le mot de passe", async () => {
+      const donnees = nouvelleInscription();
+      await inscrire(donnees).expect(201);
+
+      const [inscription] = await journalDe(donnees.courriel);
+      expect(inscription.valeurApres).toEqual({
+        entreprise: { nom: 'Plomberie Test' },
+        administrateur: {
+          prenom: 'Marie',
+          nom: 'Tremblay',
+          courriel: donnees.courriel,
+        },
+      });
+      expect(JSON.stringify(inscription)).not.toContain('argon2');
+    });
+
+    it('inscrit un échec sur un compte existant, avec son motif', async () => {
+      const { courriel } = await compteVerifie();
+      await connecter(courriel, 'pas-le-bon-mot-de-passe').expect(401);
+
+      // Inscrit en arrière-plan (la réponse n'attend pas) : on patiente un court moment.
+      await vi.waitFor(async () =>
+        expect(await actionsDe(courriel)).toContain('auth.connexion_echec'),
+      );
+      const echec = (await journalDe(courriel)).find(
+        (l) => l.action === 'auth.connexion_echec',
+      );
+      expect(echec?.valeurApres).toEqual({ motif: 'mot_de_passe_incorrect' });
+    });
+
+    it('inscrit la déconnexion', async () => {
+      const { courriel, jeton } = await sessionOuverte();
+      await serveur()
+        .post('/api/v1/auth/deconnexion')
+        .set('Cookie', `relnis_renouvellement=${jeton}`)
+        .expect(204);
+
+      expect(await actionsDe(courriel)).toContain('auth.deconnexion');
     });
   });
 

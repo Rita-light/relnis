@@ -23,6 +23,7 @@ import {
 } from '@nestjs/swagger';
 import { minutes, Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
+import { type Provenance, ProvenanceRequete } from '../journal/journal.js';
 import { AuthService } from './auth.service.js';
 import { ConnexionDto } from './dto/connexion.dto.js';
 import { InscriptionDto } from './dto/inscription.dto.js';
@@ -67,8 +68,11 @@ export class AuthController {
     description: 'DONNEES_INVALIDES ou MOT_DE_PASSE_TROP_FAIBLE',
   })
   @ApiConflictResponse({ description: 'COURRIEL_DEJA_UTILISE' })
-  inscrire(@Body() dto: InscriptionDto) {
-    return this.auth.inscrire(dto);
+  inscrire(
+    @Body() dto: InscriptionDto,
+    @ProvenanceRequete() provenance: Provenance,
+  ) {
+    return this.auth.inscrire(dto, provenance);
   }
 
   @Publique()
@@ -77,8 +81,11 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ description: 'Courriel confirmé' })
   @ApiBadRequestResponse({ description: 'JETON_INVALIDE ou JETON_EXPIRE' })
-  verifierCourriel(@Body() dto: VerifierCourrielDto) {
-    return this.auth.verifierCourriel(dto.jeton);
+  verifierCourriel(
+    @Body() dto: VerifierCourrielDto,
+    @ProvenanceRequete() provenance: Provenance,
+  ) {
+    return this.auth.verifierCourriel(dto.jeton, provenance);
   }
 
   // 202 dans tous les cas : la réponse ne dit pas si le courriel est inscrit.
@@ -103,14 +110,11 @@ export class AuthController {
   @ApiForbiddenResponse({ description: 'COURRIEL_NON_VERIFIE' })
   async connecter(
     @Body() dto: ConnexionDto,
-    @Req() requete: Request,
+    @ProvenanceRequete() provenance: Provenance,
     @Res({ passthrough: true }) reponse: Response,
   ) {
     const { jetonAcces, jetonRenouvellement, utilisateur } =
-      await this.auth.connecter(dto, {
-        navigateur: requete.get('user-agent'),
-        adresseIp: requete.ip,
-      });
+      await this.auth.connecter(dto, provenance);
     poserCookiesSession(reponse, {
       acces: jetonAcces,
       renouvellement: jetonRenouvellement,
@@ -130,11 +134,13 @@ export class AuthController {
   @ApiUnauthorizedResponse({ description: 'SESSION_INVALIDE : se reconnecter' })
   async renouveler(
     @Req() requete: Request,
+    @ProvenanceRequete() provenance: Provenance,
     @Res({ passthrough: true }) reponse: Response,
   ) {
     try {
       const { jetonAcces, jetonRenouvellement } = await this.auth.renouveler(
         cookie(requete, COOKIE_RENOUVELLEMENT),
+        provenance,
       );
       poserCookiesSession(reponse, {
         acces: jetonAcces,
@@ -154,10 +160,18 @@ export class AuthController {
   @ApiNoContentResponse({ description: 'Session fermée, cookies effacés' })
   async deconnecter(
     @Req() requete: Request,
+    @ProvenanceRequete() provenance: Provenance,
     @Res({ passthrough: true }) reponse: Response,
   ) {
-    await this.auth.deconnecter(cookie(requete, COOKIE_RENOUVELLEMENT));
-    effacerCookiesSession(reponse);
+    try {
+      await this.auth.deconnecter(
+        cookie(requete, COOKIE_RENOUVELLEMENT),
+        provenance,
+      );
+    } finally {
+      // Même si la fermeture échoue en base : ce navigateur perd ses jetons, la session ne revivra pas ici.
+      effacerCookiesSession(reponse);
+    }
   }
 
   // 202 dans tous les cas : la réponse ne dit pas si le courriel est inscrit.
@@ -186,11 +200,13 @@ export class AuthController {
   })
   async reinitialiserMotDePasse(
     @Body() dto: NouveauMotDePasseDto,
+    @ProvenanceRequete() provenance: Provenance,
     @Res({ passthrough: true }) reponse: Response,
   ) {
     const resultat = await this.auth.reinitialiserMotDePasse(
       dto.jeton,
       dto.motDePasse,
+      provenance,
     );
     // Les sessions sont fermées : on efface aussi les cookies de ce navigateur.
     effacerCookiesSession(reponse);
