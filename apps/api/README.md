@@ -33,11 +33,12 @@ L'API refuse de démarrer si un rôle n'est pas celui attendu, est superutilisat
 ## Règles
 
 - Toutes les routes exigent d'être connecté (cookie `relnis_acces`), sauf celles marquées `@Publique()`.
-- Toute route métier exige une action : `@Permission('articles.gerer')` (sinon 403 `PERMISSION_REFUSEE`). Catalogue, grille par défaut et verrous : `src/permissions/grille.ts` ; une entreprise n'enregistre que ses écarts (table `permissions`). Nouvelle action : une ligne dans `ACTIONS` et dans la grille validée de `grille.spec.ts`.
+- Toute route métier exige une action : `@Permission('articles.gerer')` (sinon 403 `PERMISSION_REFUSEE`). Catalogue, grille par défaut et verrous : `src/permissions/grille.ts` ; une entreprise n'enregistre que ses écarts (table `permissions`). Nouvelle action : une ligne dans `ACTIONS` et dans la grille validée de `grille.spec.ts`. Seule exception : une lecture utile à tous (ex. `GET /entreprise`), signalée par un commentaire.
 - Données d'une entreprise : toujours lues et écrites dans `prisma.avecEntreprise(utilisateur.entrepriseId, (tx) => …)`. Nouvelle table : colonne `entreprise_id`, RLS activé et forcé, politique filtrant par `entreprise_courante()` (`USING` et `WITH CHECK`), `GRANT SELECT, INSERT, UPDATE` à `relnis_app` (jamais `DELETE`). Sinon le test de garde (`test/isolation.e2e-spec.ts`) échoue.
 - Rien ne se supprime : on archive. Seule exception, les listes de base (emplacements, catégories, unités, motifs) : une ligne jamais utilisée peut être supprimée ; une ligne utilisée est protégée par les clés étrangères `RESTRICT`. Un test de garde (`test/roles.e2e-spec.ts`) refuse `DELETE` sur toute autre table.
 - Journal d'audit (ajout seulement) : toute action qui modifie des données appelle `enregistrerAuJournal(tx, …)` dans **sa** transaction, avec une action de `ACTIONS_JOURNAL` et des valeurs avant/après en champs choisis un à un (jamais l'objet complet). Une table qui référence un utilisateur et une entreprise les lie ensemble (clé composite `[utilisateurId, entrepriseId]`).
 - Erreurs au format `{ code, message, details }` : `throw new ErreurApi(statut, 'CODE', 'message')`.
-- Données reçues validées par un DTO ; un champ non prévu est refusé.
+- Données reçues validées par un DTO ; un champ non prévu est refusé. Modification partielle (`PATCH`) : `@Facultatif()` plutôt que `@IsOptional()`, pour que `null` soit refusé.
+- Montants en texte dans l'API (« 250.00 »), jamais en nombre à virgule : `src/commun/montants.ts`.
 - Courriels : modèles dans `src/courriels/modeles` (layout commun) ; en local, Mailpit les affiche sur <http://localhost:8025>.
 - ESM : imports relatifs en `.js`. Tests avec Vitest (`vi.fn()`).

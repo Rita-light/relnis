@@ -14,6 +14,7 @@ export const ACTIONS_JOURNAL = [
   'auth.reutilisation_detectee',
   'utilisateur.profil_modifie',
   'utilisateur.mot_de_passe_change',
+  'entreprise.parametres_modifies',
 ] as const;
 
 export type ActionJournal = (typeof ACTIONS_JOURNAL)[number];
