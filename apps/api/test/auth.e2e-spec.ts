@@ -858,6 +858,7 @@ describe('Authentification (e2e)', () => {
       ['une langue inconnue', { langue: 'de' }],
       ['un thème inconnu', { theme: 'ROSE' }],
       ['un prénom vide', { prenom: '   ' }],
+      ['un prénom à null', { prenom: null }],
       ['son rôle', { role: 'ADMINISTRATEUR' }],
       ['son courriel', { courriel: 'autre@exemple.ca' }],
       ['son entreprise', { entrepriseId: randomUUID() }],

@@ -10,6 +10,7 @@ import { EntrepriseModule } from './entreprise/entreprise.module.js';
 import { PermissionsModule } from './permissions/permissions.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { RedisModule } from './redis/redis.module.js';
+import { ReferentielsModule } from './referentiels/referentiels.module.js';
 import { RedisService } from './redis/redis.service.js';
 import { StockageLimitesRedis } from './redis/stockage-limites-redis.js';
 import { SanteModule } from './sante/sante.module.js';
@@ -56,6 +57,7 @@ import { SanteModule } from './sante/sante.module.js';
     SanteModule, // GET /api/v1/sante
     AuthModule, // inscription, vérification du courriel, connexion
     EntrepriseModule, // GET et PATCH /api/v1/entreprise
+    ReferentielsModule, // /api/v1/emplacements, categories, unites, motifs
   ],
   providers: [
     // Limite de débit appliquée à toutes les routes.

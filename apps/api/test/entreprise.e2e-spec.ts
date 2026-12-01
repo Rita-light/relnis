@@ -11,6 +11,8 @@ import { AppModule } from '../src/app.module.js';
 import { configurerApp } from '../src/configurer-app.js';
 import { PrismaClient, Role } from '../src/generated/prisma/client.js';
 
+const SANS_LIMITE = { 'x-test-sans-limite': '1' };
+
 // Valeurs par défaut d'une nouvelle entreprise ; remises avant chaque test.
 const DEFAUTS = {
   adresse: null,
@@ -34,13 +36,13 @@ describe('Paramètres de l’entreprise (e2e)', () => {
   const acces = { adminA: '', employeA: '', adminB: '' };
 
   const serveur = () => request(app.getHttpServer());
+  // Sans cet en-tête (tests seulement), relancer les tests dans la minute atteindrait la limite de débit (429).
+  const connecte = (requete: request.Test, jeton: string) =>
+    requete.set(SANS_LIMITE).set('Cookie', `relnis_acces=${jeton}`);
   const lire = (jeton: string) =>
-    serveur().get('/api/v1/entreprise').set('Cookie', `relnis_acces=${jeton}`);
+    connecte(serveur().get('/api/v1/entreprise'), jeton);
   const modifier = (jeton: string, corps: object) =>
-    serveur()
-      .patch('/api/v1/entreprise')
-      .set('Cookie', `relnis_acces=${jeton}`)
-      .send(corps);
+    connecte(serveur().patch('/api/v1/entreprise'), jeton).send(corps);
   // Du plus récent au plus ancien ; id (uuid v7) départage deux lignes de la même milliseconde.
   const journalDe = (entrepriseId: string) =>
     proprietaire.journalAudit.findMany({
