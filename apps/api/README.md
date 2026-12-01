@@ -24,7 +24,7 @@ Installation : voir le [README principal](../../README.md). Commandes à lancer 
 
 | Variable | Rôle PostgreSQL | Pour |
 | --- | --- | --- |
-| `DATABASE_URL` | `relnis_app` | Toute l'API (`PrismaService`) ; soumis à l'isolation entre entreprises ; aucun `DELETE` |
+| `DATABASE_URL` | `relnis_app` | Toute l'API (`PrismaService`) ; soumis à l'isolation entre entreprises ; `DELETE` seulement sur les 4 listes de base |
 | `DATABASE_URL_SYSTEME` | `relnis_systeme` | L'authentification seulement (`PrismaSystemeService`, fourni par `AuthModule`) |
 | `DATABASE_URL_MIGRATION` | `relnis` (propriétaire) | Les migrations et les tests (préparation, nettoyage) |
 
@@ -35,6 +35,7 @@ L'API refuse de démarrer si un rôle n'est pas celui attendu, est superutilisat
 - Toutes les routes exigent d'être connecté (cookie `relnis_acces`), sauf celles marquées `@Publique()`.
 - Toute route métier exige une action : `@Permission('articles.gerer')` (sinon 403 `PERMISSION_REFUSEE`). Catalogue, grille par défaut et verrous : `src/permissions/grille.ts` ; une entreprise n'enregistre que ses écarts (table `permissions`). Nouvelle action : une ligne dans `ACTIONS` et dans la grille validée de `grille.spec.ts`.
 - Données d'une entreprise : toujours lues et écrites dans `prisma.avecEntreprise(utilisateur.entrepriseId, (tx) => …)`. Nouvelle table : colonne `entreprise_id`, RLS activé et forcé, politique filtrant par `entreprise_courante()` (`USING` et `WITH CHECK`), `GRANT SELECT, INSERT, UPDATE` à `relnis_app` (jamais `DELETE`). Sinon le test de garde (`test/isolation.e2e-spec.ts`) échoue.
+- Rien ne se supprime : on archive. Seule exception, les listes de base (emplacements, catégories, unités, motifs) : une ligne jamais utilisée peut être supprimée ; une ligne utilisée est protégée par les clés étrangères `RESTRICT`. Un test de garde (`test/roles.e2e-spec.ts`) refuse `DELETE` sur toute autre table.
 - Journal d'audit (ajout seulement) : toute action qui modifie des données appelle `enregistrerAuJournal(tx, …)` dans **sa** transaction, avec une action de `ACTIONS_JOURNAL` et des valeurs avant/après en champs choisis un à un (jamais l'objet complet). Une table qui référence un utilisateur et une entreprise les lie ensemble (clé composite `[utilisateurId, entrepriseId]`).
 - Erreurs au format `{ code, message, details }` : `throw new ErreurApi(statut, 'CODE', 'message')`.
 - Données reçues validées par un DTO ; un champ non prévu est refusé.

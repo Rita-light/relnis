@@ -69,11 +69,27 @@ describe('Rôles de la base (e2e)', () => {
     await expect(app.session.count()).rejects.toThrow(/permission denied/);
   });
 
-  it('relnis_app ne supprime rien (on archive)', async () => {
+  it('relnis_app ne supprime pas un utilisateur (on le désactive)', async () => {
     await expect(
       app.utilisateur.deleteMany({
         where: { courriel: 'personne@exemple.ca' },
       }),
     ).rejects.toThrow(/permission denied/);
+  });
+
+  // Test de garde : une migration qui donnerait DELETE ailleurs (mouvements, journal…) le fait échouer.
+  it('relnis_app ne peut supprimer que dans les 4 listes de base (ce qui n’a jamais servi)', async () => {
+    const tables = await app.$queryRaw<{ nom: string }[]>`
+      SELECT c.relname AS nom
+      FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public' AND c.relkind = 'r'
+        AND has_table_privilege(current_user, c.oid, 'DELETE')
+      ORDER BY 1`;
+    expect(tables.map((t) => t.nom)).toEqual([
+      'categories',
+      'emplacements',
+      'motifs',
+      'unites',
+    ]);
   });
 });

@@ -28,20 +28,43 @@ enum Theme {
 }
 
 model Entreprise {
-  id            String   @id @default(uuid(7)) @db.Uuid
-  nom           String   @db.VarChar(200)
-  pays          String   @default("CA") @db.Char(2)
-  langue        String   @default("fr") @db.VarChar(5)
-  fuseauHoraire String   @default("America/Toronto") @map("fuseau_horaire") @db.VarChar(64)
-  devise        String   @default("CAD") @db.Char(3)
-  creeLe        DateTime @default(now()) @map("cree_le") @db.Timestamptz(3)
-  modifieLe     DateTime @updatedAt @map("modifie_le") @db.Timestamptz(3)
+  id                   String              @id @default(uuid(7)) @db.Uuid
+  nom                  String              @db.VarChar(200)
+  pays                 String              @default("CA") @db.Char(2)
+  langue               String              @default("fr") @db.VarChar(5)
+  fuseauHoraire        String              @default("America/Toronto") @map("fuseau_horaire") @db.VarChar(64)
+  devise               String              @default("CAD") @db.Char(3)
+  adresse              String?             @db.VarChar(300)
+  /// Province ou territoire (code à 2 lettres, ex. QC) : servira aux taxes (phase 2).
+  region               String              @default("QC") @db.VarChar(2)
+  methodeValorisation  MethodeValorisation @default(COUT_MOYEN) @map("methode_valorisation")
+  /// Montant (dans la devise) au-delà duquel le mouvement d'un employé attend une approbation.
+  seuilApprobation     Decimal             @default(100) @map("seuil_approbation") @db.Decimal(12, 2)
+  stockNegatifAutorise Boolean             @default(false) @map("stock_negatif_autorise")
+  /// Fin de l'exercice financier (ex. 31 décembre : mois 12, jour 31).
+  finExerciceMois      Int                 @default(12) @map("fin_exercice_mois") @db.SmallInt
+  finExerciceJour      Int                 @default(31) @map("fin_exercice_jour") @db.SmallInt
+  creeLe               DateTime            @default(now()) @map("cree_le") @db.Timestamptz(3)
+  modifieLe            DateTime            @updatedAt @map("modifie_le") @db.Timestamptz(3)
 
   utilisateurs Utilisateur[]
   permissions  Permission[]
   journal      JournalAudit[]
+  emplacements Emplacement[]
+  categories   Categorie[]
+  unites       Unite[]
+  motifs       Motif[]
 
   @@map("entreprises")
+}
+
+enum MethodeValorisation {
+  /// Coût moyen pondéré.
+  COUT_MOYEN
+  /// Premier entré, premier sorti.
+  PEPS
+
+  @@map("methode_valorisation")
 }
 
 /// Écart d'une entreprise à la grille par défaut (src/permissions/grille.ts) : sans ligne, le défaut s'applique.
@@ -178,4 +201,98 @@ model JournalAudit {
   @@index([entrepriseId, creeLe(sort: Desc)])
   @@index([utilisateurId])
   @@map("journal_audit")
+}
+
+// ── Listes de base (étape 2 de la phase 1) ─────────────────────────────────
+// Données de chaque entreprise, jamais supprimées : archivées (archive = true).
+// Noms uniques par entreprise ; l'API refuse aussi les doublons qui ne diffèrent que par les majuscules.
+
+enum TypeEmplacement {
+  ENTREPOT
+  MAGASIN
+  VEHICULE
+  /// Lieu de travail temporaire (ex. un chantier de rénovation).
+  CHANTIER
+
+  @@map("type_emplacement")
+}
+
+/// Lieu où se trouve du stock : entrepôt, magasin ou véhicule.
+model Emplacement {
+  id           String          @id @default(uuid(7)) @db.Uuid
+  entrepriseId String          @map("entreprise_id") @db.Uuid
+  nom          String          @db.VarChar(100)
+  type         TypeEmplacement @default(ENTREPOT)
+  adresse      String?         @db.VarChar(300)
+  archive      Boolean         @default(false)
+  creeLe       DateTime        @default(now()) @map("cree_le") @db.Timestamptz(3)
+  modifieLe    DateTime        @updatedAt @map("modifie_le") @db.Timestamptz(3)
+
+  entreprise Entreprise @relation(fields: [entrepriseId], references: [id], onDelete: Restrict)
+
+  @@unique([entrepriseId, nom])
+  @@map("emplacements")
+}
+
+/// Catégorie d'articles, sur 2 niveaux au plus (catégorie, puis sous-catégorie).
+model Categorie {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  entrepriseId String   @map("entreprise_id") @db.Uuid
+  nom          String   @db.VarChar(100)
+  /// Null : catégorie principale. Sinon, sa catégorie parente (de la même entreprise, garanti par la base).
+  parentId     String?  @map("categorie_parent_id") @db.Uuid
+  archive      Boolean  @default(false)
+  creeLe       DateTime @default(now()) @map("cree_le") @db.Timestamptz(3)
+  modifieLe    DateTime @updatedAt @map("modifie_le") @db.Timestamptz(3)
+
+  entreprise     Entreprise  @relation(fields: [entrepriseId], references: [id], onDelete: Restrict)
+  parent         Categorie?  @relation("SousCategories", fields: [parentId, entrepriseId], references: [id, entrepriseId], onDelete: Restrict, onUpdate: Restrict)
+  sousCategories Categorie[] @relation("SousCategories")
+
+  @@unique([id, entrepriseId])
+  @@unique([entrepriseId, parentId, nom])
+  @@index([parentId])
+  @@map("categories")
+}
+
+/// Unité de mesure (pièce, boîte, mètre…).
+model Unite {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  entrepriseId String   @map("entreprise_id") @db.Uuid
+  nom          String   @db.VarChar(50)
+  symbole      String   @db.VarChar(10)
+  archive      Boolean  @default(false)
+  creeLe       DateTime @default(now()) @map("cree_le") @db.Timestamptz(3)
+  modifieLe    DateTime @updatedAt @map("modifie_le") @db.Timestamptz(3)
+
+  entreprise Entreprise @relation(fields: [entrepriseId], references: [id], onDelete: Restrict)
+
+  @@unique([entrepriseId, nom])
+  @@map("unites")
+}
+
+/// Pour quel type de mouvement un motif peut être choisi.
+enum TypeMotif {
+  ENTREE
+  SORTIE
+  AJUSTEMENT
+
+  @@map("type_motif")
+}
+
+/// Raison d'un mouvement (achat, vente, casse…), proposée selon son type.
+model Motif {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  entrepriseId String    @map("entreprise_id") @db.Uuid
+  nom          String    @db.VarChar(100)
+  type         TypeMotif
+  archive      Boolean   @default(false)
+  creeLe       DateTime  @default(now()) @map("cree_le") @db.Timestamptz(3)
+  modifieLe    DateTime  @updatedAt @map("modifie_le") @db.Timestamptz(3)
+
+  entreprise Entreprise @relation(fields: [entrepriseId], references: [id], onDelete: Restrict)
+
+  // Le même nom peut servir à deux types (ex. « Perte » en sortie et en ajustement).
+  @@unique([entrepriseId, type, nom])
+  @@map("motifs")
 }

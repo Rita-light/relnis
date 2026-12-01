@@ -18,6 +18,7 @@ import {
   PrismaSystemeService,
 } from '../prisma/prisma.service.js';
 import { executerLot } from '../redis/executer-lot.js';
+import { creerDonneesDepart } from '../referentiels/donnees-depart.js';
 import { RedisService } from '../redis/redis.service.js';
 import { ChangerMotDePasseDto } from './dto/changer-mot-de-passe.dto.js';
 import { ConnexionDto } from './dto/connexion.dto.js';
@@ -603,6 +604,8 @@ export class AuthService {
             langue: dto.langue,
           },
         });
+        // Exemples (emplacement, unités, motifs) : une entreprise neuve peut travailler tout de suite.
+        await creerDonneesDepart(tx, entreprise.id, dto.langue);
         await enregistrerAuJournal(
           tx,
           {
