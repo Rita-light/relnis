@@ -1,9 +1,10 @@
-import { Outlet, ScrollRestoration, type RouteObject } from 'react-router'
+import { Navigate, Outlet, ScrollRestoration, type RouteObject } from 'react-router'
 import type { NomDocument } from '@/features/legal/documents'
+import { ACTIONS_PARAMETRES } from '@/features/parametres/acces'
 import { Chargement } from './chargement'
 import { ErreurApplication } from './erreur-application'
 import { PageIntrouvable } from './page-introuvable'
-import { RoutePrivee, RouteVisiteur } from './session/routes-gardees'
+import { RoutePermise, RoutePrivee, RouteVisiteur } from './session/routes-gardees'
 
 // Chaque page est un fichier à part, téléchargé à sa première ouverture (et non au démarrage).
 // lazy en forme fonction : la forme objet est vidée après usage et ne servirait qu'au premier routeur.
@@ -12,6 +13,9 @@ const pageLegale = (document: NomDocument) => async () => {
   const { PageLegale } = await import('@/features/legal/page-legale')
   return { element: <PageLegale document={document} /> }
 }
+const listeDeBase = (nom: 'Emplacements' | 'Categories' | 'Unites' | 'Motifs') => async () => ({
+  Component: (await import('@/features/parametres/listes'))[nom],
+})
 
 // Chaque page est rangée sous la garde qui la protège (main.tsx et les tests montent ces routes).
 export const routes: RouteObject[] = [
@@ -84,6 +88,29 @@ export const routes: RouteObject[] = [
               // Pour tout le monde : chacun ne modifie que son propre profil.
               { path: '/profil', lazy: async () => ({ Component: (await import('@/features/profil/profil')).Profil }) },
               // Écran réservé à une action : { element: <RoutePermise action="…" />, children: [ … ] }.
+              {
+                element: <RoutePermise action={ACTIONS_PARAMETRES} />,
+                children: [
+                  {
+                    path: '/parametres',
+                    lazy: async () => ({ Component: (await import('@/features/parametres/parametres')).Parametres }),
+                    children: [
+                      { index: true, element: <Navigate to="entreprise" replace /> },
+                      {
+                        path: 'entreprise',
+                        lazy: async () => ({
+                          Component: (await import('@/features/parametres/entreprise')).Entreprise,
+                        }),
+                      },
+                      // Les 4 listes de base : un seul fichier, téléchargé à la première ouverture de l'une d'elles.
+                      { path: 'emplacements', lazy: listeDeBase('Emplacements') },
+                      { path: 'categories', lazy: listeDeBase('Categories') },
+                      { path: 'unites', lazy: listeDeBase('Unites') },
+                      { path: 'motifs', lazy: listeDeBase('Motifs') },
+                    ],
+                  },
+                ],
+              },
               // Adresse inconnue : dans le cadre (sans session, RoutePrivee renvoie d'abord à la connexion).
               { path: '*', element: <PageIntrouvable /> },
             ],

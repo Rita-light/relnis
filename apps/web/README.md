@@ -27,7 +27,7 @@ Un fichier vit dans sa fonctionnalité ; il monte dans `shared/` seulement quand
 
 ## Règles
 
-- **Pages** : chacune est téléchargée à sa première ouverture (`lazy` dans `src/app/routes.tsx`, en forme fonction) ; une nouvelle page s'ajoute de la même façon. Un écran connecté se range sous le cadre ; sa section du menu = une ligne dans `SECTIONS` (`src/app/cadre/navigation.tsx`), avec l'action exigée.
+- **Pages** : chacune est téléchargée à sa première ouverture (`lazy` dans `src/app/routes.tsx`, en forme fonction) ; une nouvelle page s'ajoute de la même façon. Un écran connecté se range sous le cadre ; sa section du menu = une ligne dans `SECTIONS` (`src/app/cadre/navigation.tsx`), avec l'action exigée (ou une liste : une seule suffit).
 - **Permissions** : `usePeut('articles.gerer')` cache un bouton ; `<RoutePermise action="…">` affiche « Accès refusé » sur un écran interdit. Pour l'affichage seulement : l'API vérifie toujours.
 - **Mise en page** : `TitrePage` (icône Océan) en haut de chaque écran, `Carte` pour chaque bloc ; verre et reflet tirés de `src/shared/lib/effets.ts` (opaques si le système demande moins de transparence).
 - **Textes** : jamais en dur ; une clé dans `src/i18n/locales/fr.json` et `en.json`, affichée avec `t('ecran.cle')`.
