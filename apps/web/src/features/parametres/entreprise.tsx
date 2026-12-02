@@ -87,6 +87,8 @@ function FormulaireEntreprise({ parametres }: { parametres: ParametresEntreprise
   const [devise, mois] = useWatch({ control, name: ['devise', 'finExerciceMois'] })
   // Modifié et pas encore enregistré : quitter l'écran demande confirmation.
   const quitter = useQuitterSansEnregistrer(isDirty)
+  // Sans le droit, ou pendant l'envoi (la réponse remplacerait une frappe faite entre-temps).
+  const bloque = !peutModifier || isSubmitting
 
   const ordre = new Intl.Collator(langueInterface)
   const regions = REGIONS.map((code) => ({ code, nom: t(`parametres.regions.${code}`) })).toSorted((a, b) =>
@@ -121,8 +123,8 @@ function FormulaireEntreprise({ parametres }: { parametres: ParametresEntreprise
     <>
       <ConfirmationQuitter ouverte={quitter.enAttente} rester={quitter.rester} quitter={quitter.partir} />
       <form noValidate onSubmit={(e) => void enregistrer(e)}>
-        {/* Sans le droit de modifier : tous les champs sont désactivés d'un coup. */}
-        <fieldset disabled={!peutModifier} className="flex min-w-0 flex-col gap-6">
+        {/* Tous les champs désactivés d'un coup. */}
+        <fieldset disabled={bloque} className="flex min-w-0 flex-col gap-6">
           {!peutModifier && <NoteLectureSeule />}
 
           <Carte titre={t('parametres.entreprise.identite')} icone={Building2}>
@@ -258,7 +260,7 @@ function FormulaireEntreprise({ parametres }: { parametres: ParametresEntreprise
                       checked={field.value}
                       onCheckedChange={field.onChange}
                       inputRef={field.ref}
-                      disabled={!peutModifier} // case de Base UI : le fieldset ne la désactive pas
+                      disabled={bloque} // case de Base UI : le fieldset ne la désactive pas
                       aria-describedby="aide-stock-negatif"
                     />
                     <FieldContent>

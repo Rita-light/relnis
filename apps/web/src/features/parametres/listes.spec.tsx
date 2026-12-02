@@ -156,6 +156,54 @@ describe('Paramètres, listes de base', () => {
     })
   })
 
+  describe('panneau : une opération à la fois', () => {
+    const ouvrirCamion = async (utilisateur: ReturnType<typeof afficherApp>['utilisateur']) => {
+      await utilisateur.click(await screen.findByRole('button', { name: 'Modifier « Camion 1 »' }))
+      return screen.findByRole('dialog', { name: "Modifier l'emplacement" })
+    }
+
+    it('saisie en cours : Archiver et Supprimer attendent qu’elle soit enregistrée ou annulée', async () => {
+      avecEmplacements()
+      const { utilisateur } = afficherApp('/parametres/emplacements')
+      const panneau = await ouvrirCamion(utilisateur)
+      const nom = within(panneau).getByLabelText('Nom')
+
+      await utilisateur.type(nom, ' bis')
+      expect(within(panneau).getByText("Enregistrez ou annulez d'abord vos modifications.")).toBeInTheDocument()
+      expect(within(panneau).getByRole('button', { name: 'Archiver' })).toBeDisabled()
+      expect(within(panneau).getByRole('button', { name: 'Supprimer' })).toBeDisabled()
+
+      // Revenu à la valeur enregistrée : plus rien à perdre.
+      await utilisateur.clear(nom)
+      await utilisateur.type(nom, 'Camion 1')
+      expect(within(panneau).getByRole('button', { name: 'Archiver' })).toBeEnabled()
+    })
+
+    it.each([
+      ['un enregistrement', 'Enregistrer', 'Élément enregistré : « Camion 1 ».'],
+      ['un archivage', 'Archiver', 'Élément archivé : « Camion 1 ».'],
+    ])('pendant %s, tout le panneau est bloqué', async (_, bouton, message) => {
+      let repondreEnvoi = () => {} // la fausse API répond quand le test le décide
+      avecEmplacements(ADMINISTRATEUR, {
+        'PATCH /emplacements/em-1': (corps) =>
+          new Promise<Response>((resoudre) => {
+            repondreEnvoi = () => resoudre(repondre(200, { ...CAMION, ...(corps as object) }))
+          }),
+      })
+      const { utilisateur } = afficherApp('/parametres/emplacements')
+      const panneau = await ouvrirCamion(utilisateur)
+
+      await utilisateur.click(within(panneau).getByRole('button', { name: bouton }))
+
+      await vi.waitFor(() => expect(within(panneau).getByLabelText('Nom')).toBeDisabled())
+      for (const autre of ['Enregistrer', 'Annuler', 'Archiver', 'Supprimer']) {
+        expect(within(panneau).getByRole('button', { name: autre })).toBeDisabled()
+      }
+      repondreEnvoi()
+      expect(await screen.findByText(message)).toBeInTheDocument()
+    })
+  })
+
   it('le gestionnaire consulte les emplacements, mais gère les catégories', async () => {
     avecEmplacements(['stock.voir', 'articles.gerer'], { 'GET /categories': () => repondre(200, []) })
     const { utilisateur } = afficherApp('/parametres/emplacements')

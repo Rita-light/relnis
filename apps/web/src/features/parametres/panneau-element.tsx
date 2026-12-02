@@ -61,6 +61,8 @@ export function PanneauElement<T extends Ligne>({
   const adresse = (id: string) => `${config.chemin}/${id}`
 
   useEffect(() => signalerModification(isDirty), [isDirty, signalerModification])
+  // Une seule opération à la fois : pendant un envoi, tout le panneau est bloqué (champs et boutons).
+  const enCours = occupe || isSubmitting
 
   const enregistrer = handleSubmit(async (valeurs) => {
     setErreurApi(null)
@@ -115,101 +117,119 @@ export function PanneauElement<T extends Ligne>({
       </SheetTitle>
       <ErreurFormulaire erreur={erreurApi} />
 
-      <form noValidate onSubmit={(e) => void enregistrer(e)}>
-        <FieldGroup>
-          {config.champs.map((champ) => {
-            const id = `element-${champ.cle}`
-            const erreur = errors[champ.cle]
-            return (
-              <Field key={champ.cle} data-invalid={!!erreur}>
-                <FieldLabel htmlFor={id}>{champ.libelle}</FieldLabel>
-                {champ.type === 'texte' ? (
-                  <Input
-                    id={id}
-                    aria-invalid={!!erreur}
-                    aria-describedby={champ.aide && `${id}-aide`}
-                    {...register(champ.cle, {
-                      required: !champ.facultatif,
-                      maxLength: champ.max,
-                      setValueAs: (v: string) => v.trim(),
-                    })}
-                  />
-                ) : (
-                  <SelectNatif id={id} aria-describedby={champ.aide && `${id}-aide`} {...register(champ.cle)}>
-                    {champ.options(lignes, ligne).map(({ valeur, libelle }) => (
-                      <option key={valeur} value={valeur}>
-                        {libelle}
-                      </option>
-                    ))}
-                  </SelectNatif>
+      <fieldset disabled={enCours} className="flex min-w-0 flex-col gap-5">
+        <form noValidate onSubmit={(e) => void enregistrer(e)}>
+          <FieldGroup>
+            {config.champs.map((champ) => {
+              const id = `element-${champ.cle}`
+              const erreur = errors[champ.cle]
+              return (
+                <Field key={champ.cle} data-invalid={!!erreur}>
+                  <FieldLabel htmlFor={id}>{champ.libelle}</FieldLabel>
+                  {champ.type === 'texte' ? (
+                    <Input
+                      id={id}
+                      aria-invalid={!!erreur}
+                      aria-describedby={champ.aide && `${id}-aide`}
+                      {...register(champ.cle, {
+                        required: !champ.facultatif,
+                        maxLength: champ.max,
+                        setValueAs: (v: string) => v.trim(),
+                      })}
+                    />
+                  ) : (
+                    <SelectNatif id={id} aria-describedby={champ.aide && `${id}-aide`} {...register(champ.cle)}>
+                      {champ.options(lignes, ligne).map(({ valeur, libelle }) => (
+                        <option key={valeur} value={valeur}>
+                          {libelle}
+                        </option>
+                      ))}
+                    </SelectNatif>
+                  )}
+                  {champ.aide && <FieldDescription id={`${id}-aide`}>{champ.aide}</FieldDescription>}
+                  <ErreurChamp erreur={erreur} message={erreur?.message || undefined} />
+                </Field>
+              )
+            })}
+            {doublonArchive && (
+              <Button
+                type="button"
+                variant="outline"
+                className="self-start"
+                onClick={() => void changerArchive(doublonArchive, false)}
+              >
+                <ArchiveRestore aria-hidden="true" />
+                {t('parametres.listes.restaurerDoublon', { nom: doublonArchive.nom })}
+              </Button>
+            )}
+            <div className="flex gap-2">
+              <Button type="submit">
+                {isSubmitting && (
+                  <LoaderCircle aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
                 )}
-                {champ.aide && <FieldDescription id={`${id}-aide`}>{champ.aide}</FieldDescription>}
-                <ErreurChamp erreur={erreur} message={erreur?.message || undefined} />
-              </Field>
-            )
-          })}
-          {doublonArchive && (
-            <Button
-              type="button"
-              variant="outline"
-              className="self-start"
-              disabled={occupe}
-              onClick={() => void changerArchive(doublonArchive, false)}
-            >
-              <ArchiveRestore aria-hidden="true" />
-              {t('parametres.listes.restaurerDoublon', { nom: doublonArchive.nom })}
-            </Button>
-          )}
-          <div className="flex gap-2">
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting && <LoaderCircle aria-hidden="true" className="animate-spin motion-reduce:animate-none" />}
-              {t('parametres.listes.enregistrer')}
-            </Button>
-            <Button type="button" variant="ghost" onClick={fermer}>
-              {t('parametres.listes.annuler')}
-            </Button>
-          </div>
-        </FieldGroup>
-      </form>
-
-      {ligne && (
-        <div className="flex flex-col gap-3 border-t border-border/60 pt-5">
-          <p className="text-sm text-muted-foreground">{t('parametres.listes.archivageAide')}</p>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" disabled={occupe} onClick={() => void changerArchive(ligne, !ligne.archive)}>
-              {ligne.archive ? <ArchiveRestore aria-hidden="true" /> : <Archive aria-hidden="true" />}
-              {t(ligne.archive ? 'parametres.listes.restaurer' : 'parametres.listes.archiver')}
-            </Button>
-            <Button variant="destructive" disabled={occupe} onClick={() => setConfirmerSuppression(true)}>
-              <Trash2 aria-hidden="true" />
-              {t('parametres.listes.supprimer')}
-            </Button>
-          </div>
-          {confirmerSuppression && (
-            <div className="flex flex-col gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-3">
-              <p className="text-sm">{t('parametres.listes.confirmerSuppression', { nom: ligne.nom })}</p>
-              <div className="flex gap-2">
-                <Button
-                  variant="destructive"
-                  autoFocus
-                  disabled={occupe}
-                  onClick={() =>
-                    void agir(
-                      () => appelerApi(adresse(ligne.id), { methode: 'DELETE' }),
-                      t('parametres.listes.supprime', { nom: ligne.nom }),
-                    )
-                  }
-                >
-                  {t('parametres.listes.ouiSupprimer')}
-                </Button>
-                <Button variant="ghost" onClick={() => setConfirmerSuppression(false)}>
-                  {t('parametres.listes.garder')}
-                </Button>
-              </div>
+                {t('parametres.listes.enregistrer')}
+              </Button>
+              <Button type="button" variant="ghost" onClick={fermer}>
+                {t('parametres.listes.annuler')}
+              </Button>
             </div>
-          )}
-        </div>
-      )}
+          </FieldGroup>
+        </form>
+
+        {ligne && (
+          <div className="flex flex-col gap-3 border-t border-border/60 pt-5">
+            <p className="text-sm text-muted-foreground">{t('parametres.listes.archivageAide')}</p>
+            {/* Saisie en cours : archiver ou supprimer fermerait le panneau et la jetterait. */}
+            {isDirty && (
+              <p id="note-actions" className="text-sm font-medium">
+                {t('parametres.listes.enregistrerDabord')}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                disabled={isDirty}
+                aria-describedby={isDirty ? 'note-actions' : undefined}
+                onClick={() => void changerArchive(ligne, !ligne.archive)}
+              >
+                {ligne.archive ? <ArchiveRestore aria-hidden="true" /> : <Archive aria-hidden="true" />}
+                {t(ligne.archive ? 'parametres.listes.restaurer' : 'parametres.listes.archiver')}
+              </Button>
+              <Button
+                variant="destructive"
+                disabled={isDirty}
+                aria-describedby={isDirty ? 'note-actions' : undefined}
+                onClick={() => setConfirmerSuppression(true)}
+              >
+                <Trash2 aria-hidden="true" />
+                {t('parametres.listes.supprimer')}
+              </Button>
+            </div>
+            {confirmerSuppression && !isDirty && (
+              <div className="flex flex-col gap-3 rounded-lg border border-destructive/40 bg-destructive/5 p-3">
+                <p className="text-sm">{t('parametres.listes.confirmerSuppression', { nom: ligne.nom })}</p>
+                <div className="flex gap-2">
+                  <Button
+                    variant="destructive"
+                    autoFocus
+                    onClick={() =>
+                      void agir(
+                        () => appelerApi(adresse(ligne.id), { methode: 'DELETE' }),
+                        t('parametres.listes.supprime', { nom: ligne.nom }),
+                      )
+                    }
+                  >
+                    {t('parametres.listes.ouiSupprimer')}
+                  </Button>
+                  <Button variant="ghost" onClick={() => setConfirmerSuppression(false)}>
+                    {t('parametres.listes.garder')}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </fieldset>
     </>
   )
 }

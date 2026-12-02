@@ -26,7 +26,7 @@ Savoir ce qu'on a en stock, où, et quand recommander, avec une trace de chaque 
 
 - Isolation stricte entre entreprises (API + sécurité au niveau des lignes de PostgreSQL).
 - Le stock n'est jamais saisi à la main : il est la somme des mouvements, qui ne se modifient jamais.
-- Rien ne se supprime ; journal d'audit en ajout seulement.
+- Rien ne se supprime, on archive (seule exception : un élément de liste de base jamais utilisé) ; journal d'audit en ajout seulement.
 - Français par défaut, anglais disponible ; données réelles hébergées au Canada.
 
 ## Technologies
@@ -69,7 +69,7 @@ Détails : [apps/api](apps/api/README.md) · [apps/web](apps/web/README.md)
 | Phase | Contenu |
 | --- | --- |
 | 0 — Fondations ✅ | Inscription, connexion, isolation, permissions, journal d'audit |
-| **1 — Le cœur** (en cours) | Cadre et profil, articles, emplacements, mouvements, approbations |
+| **1 — Le cœur** (en cours) | Cadre et profil, paramètres et listes de base, articles, mouvements, approbations |
 | 2 — Le terrain | Comptages, fournisseurs, commandes |
 | 3 — L'IA | Lecture des factures |
 | 4 — Vue d'ensemble | Tableau de bord, rapports |
@@ -79,7 +79,7 @@ Détails : [apps/api](apps/api/README.md) · [apps/web](apps/web/README.md)
 
 - Travail sur une branche, puis pull request vers `main` (protégée, CI obligatoire).
 - Commits [Conventional Commits](https://www.conventionalcommits.org/fr/), en français.
-- Routes en français sans accents, au pluriel (`/api/v1/articles`) ; pas de suppression, des actions (`/archiver`).
+- Routes en français sans accents, au pluriel (`/api/v1/articles`) ; archiver = `PATCH { archive: true }`, `DELETE` seulement là où la suppression est permise.
 
 ## Licence
 

@@ -111,9 +111,29 @@ describe('Paramètres, onglet Entreprise', () => {
     await utilisateur.type(seuil, '12,345')
     await utilisateur.click(screen.getByRole('button', { name: 'Enregistrer les paramètres' }))
 
-    expect(await screen.findByText(/Entrez un montant positif/)).toBeInTheDocument()
+    expect(await screen.findByText(/Entrez un montant de 0 ou plus/)).toBeInTheDocument()
     expect(seuil).toHaveFocus()
     expect(api.nombre('PATCH /entreprise')).toBe(0)
+  })
+
+  it('pendant l’envoi, le formulaire est bloqué : la réponse ne peut pas effacer une frappe', async () => {
+    let repondreEnvoi = () => {} // la fausse API répond quand le test le décide
+    avecEntreprise(MARIE.permissions, {
+      'PATCH /entreprise': () =>
+        new Promise<Response>((resoudre) => {
+          repondreEnvoi = () => resoudre(repondre(200, PARAMETRES))
+        }),
+    })
+    const { utilisateur } = afficherApp('/parametres/entreprise')
+
+    const nom = await screen.findByLabelText("Nom de l'entreprise")
+    await utilisateur.click(screen.getByRole('button', { name: 'Enregistrer les paramètres' }))
+
+    await vi.waitFor(() => expect(nom).toBeDisabled())
+    expect(screen.getByLabelText('Devise')).toBeDisabled()
+    repondreEnvoi()
+    expect(await screen.findByText('Les paramètres sont enregistrés.')).toBeInTheDocument()
+    expect(nom).toBeEnabled()
   })
 
   it('le gestionnaire consulte sans pouvoir modifier', async () => {
