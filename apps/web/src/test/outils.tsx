@@ -35,14 +35,16 @@ export const MARIE: Utilisateur = {
   role: 'ADMINISTRATEUR',
   langue: 'fr',
   theme: 'SYSTEME',
-  entreprise: { id: 'e-1', nom: 'Plomberie Tremblay' },
+  entreprise: { id: 'e-1', nom: 'Plomberie Tremblay', devise: 'CAD' },
   permissions: ['stock.voir', 'articles.gerer', 'utilisateurs.gerer', 'entreprise.parametrer'], // un extrait
 }
 
-type Gestionnaire = (corps: unknown) => Response | Promise<Response>
+/** Une route de la fausse API ; parametres : ceux de l'adresse (ex. ?page=2). */
+type Gestionnaire = (corps: unknown, parametres: URLSearchParams) => Response | Promise<Response>
 
 /**
  * Remplace fetch par une fausse API : clé « MÉTHODE /chemin » (sans /api/v1) → réponse.
+ * La clé avec ses paramètres (« GET /articles?page=2 ») passe avant celle sans paramètres.
  * Par défaut : pas de session (GET /auth/moi et le renouvellement répondent 401).
  */
 export function simulerApi(routesApi: Record<string, Gestionnaire> = {}) {
@@ -51,22 +53,28 @@ export function simulerApi(routesApi: Record<string, Gestionnaire> = {}) {
     'POST /auth/renouveler': () => repondre(401, { code: 'SESSION_INVALIDE' }),
     ...routesApi,
   }
-  const appels: { cle: string; corps: unknown }[] = []
+  const appels: { cle: string; corps: unknown; parametres: URLSearchParams }[] = []
 
   const fetchSimule = vi.fn(async (url: string, init?: RequestInit) => {
-    const cle = `${init?.method ?? 'GET'} ${url.replace('/api/v1', '')}`
+    const [chemin = '', requete = ''] = url.replace('/api/v1', '').split('?')
+    const methode = init?.method ?? 'GET'
+    const cle = `${methode} ${chemin}`
+    const parametres = new URLSearchParams(requete)
     const corps: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined
-    appels.push({ cle, corps })
-    const gestionnaire = gestionnaires[cle]
-    return gestionnaire ? gestionnaire(corps) : repondre(404, { code: 'INTROUVABLE' })
+    appels.push({ cle, corps, parametres })
+    const gestionnaire = (requete && gestionnaires[`${cle}?${requete}`]) || gestionnaires[cle]
+    return gestionnaire ? gestionnaire(corps, parametres) : repondre(404, { code: 'INTROUVABLE' })
   })
   vi.stubGlobal('fetch', fetchSimule)
 
   return {
-    /** Nombre d'appels à une route, ex. nombre('POST /auth/inscription'). */
+    /** Nombre d'appels à une route (sans ses paramètres), ex. nombre('POST /auth/inscription'). */
     nombre: (cle: string) => appels.filter((a) => a.cle === cle).length,
     /** Corps envoyé au dernier appel de cette route. */
     dernierCorps: (cle: string) => appels.findLast((a) => a.cle === cle)?.corps,
+    /** Paramètres d'adresse du dernier appel de cette route (ex. { page: '2' }). */
+    derniersParametres: (cle: string) =>
+      Object.fromEntries(appels.findLast((a) => a.cle === cle)?.parametres ?? new URLSearchParams()),
   }
 }
 

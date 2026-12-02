@@ -110,9 +110,12 @@ function FormulaireEntreprise({ parametres }: { parametres: ParametresEntreprise
       })
       reset(valeursDe(recus, langueInterface)) // valeurs mises en forme par l'API (ex. « 250,50 »)
       setEnregistre(true)
-      // Le nom est aussi dans la barre du haut : elle suit tout de suite.
-      if (etat.statut === 'connecte' && recus.nom !== etat.utilisateur.entreprise.nom) {
-        mettreAJour({ ...etat.utilisateur, entreprise: { ...etat.utilisateur.entreprise, nom: recus.nom } })
+      // Le nom (barre du haut) et la devise (montants affichés) sont aussi dans la session : elle suit tout de suite.
+      if (etat.statut === 'connecte') {
+        const { entreprise } = etat.utilisateur
+        if (recus.nom !== entreprise.nom || recus.devise !== entreprise.devise) {
+          mettreAJour({ ...etat.utilisateur, entreprise: { ...entreprise, nom: recus.nom, devise: recus.devise } })
+        }
       }
     } catch (erreur) {
       setErreurApi(erreur)

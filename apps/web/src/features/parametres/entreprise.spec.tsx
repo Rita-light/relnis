@@ -91,6 +91,30 @@ describe('Paramètres, onglet Entreprise', () => {
     expect(screen.getByText('Plomberie Tremblay inc.')).toBeInTheDocument() // barre du haut
   })
 
+  it('une nouvelle devise suit tout de suite dans les prix affichés (articles)', async () => {
+    const article = {
+      id: 'a-1',
+      sku: 'ECR-12',
+      nom: 'Écrou',
+      categorie: null,
+      uniteBase: { id: 'u-1', nom: 'Pièce', symbole: 'pc' },
+      prixVente: '1.50',
+      archive: false,
+    }
+    avecEntreprise(MARIE.permissions, {
+      'GET /categories': () => repondre(200, []),
+      'GET /articles': () => repondre(200, { articles: [article], total: 1, page: 1, parPage: 25 }),
+    })
+    const { utilisateur } = afficherApp('/parametres/entreprise')
+
+    await utilisateur.selectOptions(await screen.findByLabelText('Devise'), 'Dollar américain (USD)')
+    await utilisateur.click(screen.getByRole('button', { name: 'Enregistrer les paramètres' }))
+    expect(await screen.findByText('Les paramètres sont enregistrés.')).toBeInTheDocument()
+    await utilisateur.click(within(await menuPrincipal()).getByRole('link', { name: 'Articles' }))
+
+    expect(await screen.findByText('1,50 $ US')).toBeInTheDocument()
+  })
+
   it('février : 28 jours au plus ; le 31 devient le 28', async () => {
     avecEntreprise()
     const { utilisateur } = afficherApp('/parametres/entreprise')

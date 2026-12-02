@@ -193,6 +193,7 @@
       "ouvrir": "Open the menu",
       "fermer": "Close the menu",
       "accueil": "Home",
+      "articles": "Items",
       "parametres": "Settings"
     },
     "profil": {
@@ -242,6 +243,36 @@
     "texte": "If you leave now, your changes will be lost.",
     "rester": "Keep editing",
     "quitter": "Leave without saving"
+  },
+  "articles": {
+    "titre": "Items",
+    "liste": {
+      "rechercher": "Search",
+      "rechercheAide": "Name, SKU or barcode",
+      "categorie": "Category",
+      "toutesCategories": "All categories",
+      "sansCategorie": "No category",
+      "categorieArchivee": "{{nom}} (archived)",
+      "categorieIntrouvable": "Category not found",
+      "categorieChoisie": "Selected category",
+      "categoriesIndisponibles": "Categories unavailable right now.",
+      "afficherArchives": "Show archived items",
+      "sku": "SKU",
+      "nom": "Name",
+      "unite": "Unit",
+      "prixVente": "Selling price",
+      "sansPrix": "No price",
+      "archive": "Archived",
+      "vide": "No items yet.",
+      "aucunResultat": "No items match these filters.",
+      "effacerFiltres": "Clear filters",
+      "pagination": "List pages",
+      "plage": "{{debut}}–{{fin}} of {{total}}",
+      "parPage": "Per page",
+      "precedente": "Previous page",
+      "suivante": "Next page",
+      "pageSur": "Page {{page}} of {{pages}}"
+    }
   },
   "parametres": {
     "titre": "Settings",

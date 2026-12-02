@@ -193,6 +193,7 @@
       "ouvrir": "Ouvrir le menu",
       "fermer": "Fermer le menu",
       "accueil": "Accueil",
+      "articles": "Articles",
       "parametres": "Paramètres"
     },
     "profil": {
@@ -242,6 +243,36 @@
     "texte": "Si vous quittez maintenant, vos modifications seront perdues.",
     "rester": "Continuer la saisie",
     "quitter": "Quitter sans enregistrer"
+  },
+  "articles": {
+    "titre": "Articles",
+    "liste": {
+      "rechercher": "Rechercher",
+      "rechercheAide": "Nom, SKU ou code-barres",
+      "categorie": "Catégorie",
+      "toutesCategories": "Toutes les catégories",
+      "sansCategorie": "Sans catégorie",
+      "categorieArchivee": "{{nom}} (archivée)",
+      "categorieIntrouvable": "Catégorie introuvable",
+      "categorieChoisie": "Catégorie choisie",
+      "categoriesIndisponibles": "Catégories indisponibles pour l'instant.",
+      "afficherArchives": "Afficher les articles archivés",
+      "sku": "SKU",
+      "nom": "Nom",
+      "unite": "Unité",
+      "prixVente": "Prix de vente",
+      "sansPrix": "Aucun prix",
+      "archive": "Archivé",
+      "vide": "Aucun article pour l'instant.",
+      "aucunResultat": "Aucun article ne correspond à ces filtres.",
+      "effacerFiltres": "Effacer les filtres",
+      "pagination": "Pages de la liste",
+      "plage": "{{debut}} à {{fin}} sur {{total}}",
+      "parPage": "Par page",
+      "precedente": "Page précédente",
+      "suivante": "Page suivante",
+      "pageSur": "Page {{page}} sur {{pages}}"
+    }
   },
   "parametres": {
     "titre": "Paramètres",

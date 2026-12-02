@@ -33,6 +33,8 @@ Un fichier vit dans sa fonctionnalité ; il monte dans `shared/` seulement quand
 - **Formulaires** : pendant l'envoi, tout le formulaire est désactivé (`<fieldset disabled>`), puis le curseur va sur le champ refusé par l'API. Une saisie non enregistrée est protégée avant de quitter (`useQuitterSansEnregistrer` + `ConfirmationQuitter`) ; formulaire dans un panneau latéral : `usePanneau` + `PanneauLateral`. Lire l'API à l'ouverture d'un écran : `useLecture` + `AttenteLecture`. Tous dans `src/shared/`.
 - **Mots de passe** : champ et jauge communs (`src/shared/components/input-mot-de-passe.tsx`, `jauge-solidite.tsx`) ; règles des champs, les mêmes que l'API : `src/shared/lib/validation.ts`.
 - **Listes de base** : une liste = une configuration dans `src/features/parametres/listes.tsx` ; tableau, panneau, archivage et suppression sont communs (`liste-de-base.tsx`).
+- **Listes paginées** (ex. articles) : filtres, tri et page dans l'adresse (`useSearchParams`, en remplaçant l'entrée d'historique) ; une valeur invalide prend celle par défaut ; la recherche part 300 ms après la dernière touche, sans jamais effacer une lettre tapée entre-temps. Exemple : `src/features/articles/filtres.ts` et `recherche-differee.ts`.
+- **Montants** : `formaterPrix` (`src/shared/lib/montants.ts`), avec la devise de l'entreprise (dans la session).
 - **Textes** : jamais en dur ; une clé dans `src/i18n/locales/fr.json` et `en.json`, affichée avec `t('ecran.cle')`.
 - **Documents légaux** : trop longs pour `fr.json`, ils sont dans `src/features/legal/documents.fr.ts` et `.en.ts` (même forme imposée par le type).
 - **Langues** : en ajouter une = une ligne dans `src/i18n/langues.ts` + un fichier `src/i18n/locales/xx.json` (+ ses documents légaux).

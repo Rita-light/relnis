@@ -11,7 +11,8 @@ export interface Utilisateur {
   role: Role
   langue: string
   theme: 'CLAIR' | 'SOMBRE' | 'SYSTEME'
-  entreprise: { id: string; nom: string }
+  /** devise : code ISO (CAD, USD, EUR), pour afficher les montants. */
+  entreprise: { id: string; nom: string; devise: string }
   /** Actions permises à son rôle (grille de l'API, écarts de l'entreprise compris). */
   permissions: string[]
 }
