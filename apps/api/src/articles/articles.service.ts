@@ -9,6 +9,8 @@ import { codePrisma } from '../prisma/erreurs.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { verrouiller } from '../prisma/verrou.js';
 import { CreerArticleDto, ModifierArticleDto } from './dto/article.dto.js';
+import type { ListerArticlesDto } from './dto/lister-articles.dto.js';
+import { chercherArticles } from './liste.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -120,6 +122,13 @@ const memeValeur = (a: unknown, b: unknown) =>
 @Injectable()
 export class ArticlesService {
   constructor(private readonly prisma: PrismaService) {}
+
+  /** Une page de la liste, avec le nombre total d'articles trouvés. */
+  lister({ entrepriseId }: UtilisateurConnecte, filtres: ListerArticlesDto) {
+    return this.prisma.avecEntreprise(entrepriseId, (tx) =>
+      chercherArticles(tx, filtres),
+    );
+  }
 
   lire({ entrepriseId }: UtilisateurConnecte, id: string) {
     return this.prisma.avecEntreprise(entrepriseId, (tx) =>

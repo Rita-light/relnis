@@ -1,5 +1,5 @@
-// Comparaison et tri des noms en JavaScript, pas dans la base : l'ordre de la base dépend
-// de son système (sur certains, « eau » et « Électricité » passent après « Zinc »).
+// Comparaison et tri des noms en JavaScript, pour les listes renvoyées en entier (listes de base,
+// équipe). Les listes paginées trient dans la base, avec la collation francais_naturel (articles/liste.ts).
 
 // Ordre alphabétique français ; les nombres comptent comme des nombres (« Zone 2 » avant « Zone 10 »).
 const ORDRE = new Intl.Collator('fr', { numeric: true });

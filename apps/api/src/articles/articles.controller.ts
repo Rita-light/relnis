@@ -9,6 +9,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -27,6 +28,7 @@ import { type Provenance, ProvenanceRequete } from '../journal/journal.js';
 import { Permission } from '../permissions/garde-permission.js';
 import { ArticlesService } from './articles.service.js';
 import { CreerArticleDto, ModifierArticleDto } from './dto/article.dto.js';
+import { ListerArticlesDto } from './dto/lister-articles.dto.js';
 
 const REFUS_VERIFICATION =
   'DONNEES_INVALIDES, UNITE_INVALIDE, CATEGORIE_INVALIDE ou CONVERSION_INVALIDE';
@@ -39,6 +41,20 @@ const REFUS_DOUBLON = 'SKU_DEJA_UTILISE ou CODE_BARRES_DEJA_UTILISE';
 @Controller('articles')
 export class ArticlesController {
   constructor(private readonly articles: ArticlesService) {}
+
+  @Get()
+  @Permission('stock.voir')
+  @ApiOkResponse({
+    description:
+      '{ articles, total, page, parPage } : une page, triée dans l’ordre français (nombres compris)',
+  })
+  @ApiBadRequestResponse({ description: 'DONNEES_INVALIDES' })
+  lister(
+    @UtilisateurCourant() utilisateur: UtilisateurConnecte,
+    @Query() filtres: ListerArticlesDto,
+  ) {
+    return this.articles.lister(utilisateur, filtres);
+  }
 
   // Le prix de vente est visible de tous ceux qui voient les articles ; les coûts viendront à part.
   @Get(':id')

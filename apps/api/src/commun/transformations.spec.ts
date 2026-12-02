@@ -1,4 +1,5 @@
 import {
+  booleenDeRequete,
   chacunSansEspacesAutour,
   courrielNormalise,
   majusculesSansEspacesAutour,
@@ -25,6 +26,12 @@ describe('transformations des DTO', () => {
 
   it('met un SKU en majuscules, sans espaces autour', () => {
     expect(majusculesSansEspacesAutour({ value: ' pvc-12 ' })).toBe('PVC-12');
+  });
+
+  it('« true » et « false » d’une adresse deviennent des booléens ; le reste ne change pas', () => {
+    expect(booleenDeRequete({ value: 'true' })).toBe(true);
+    expect(booleenDeRequete({ value: 'false' })).toBe(false);
+    expect(booleenDeRequete({ value: 'oui' })).toBe('oui');
   });
 
   it('retire les espaces autour de chaque texte d’une liste', () => {

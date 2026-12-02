@@ -14,6 +14,10 @@ export const chacunSansEspacesAutour = ({ value }: { value: unknown }) =>
     ? value.map((v: unknown) => (typeof v === 'string' ? v.trim() : v))
     : value;
 
+/** Paramètre d'adresse (toujours du texte) : « true » et « false » deviennent des booléens. */
+export const booleenDeRequete = ({ value }: { value: unknown }) =>
+  value === 'true' ? true : value === 'false' ? false : value;
+
 /** Texte sans espaces autour ; vide, il devient null (le champ est effacé). */
 export const texteOuNull = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() || null : value;
