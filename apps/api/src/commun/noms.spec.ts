@@ -24,6 +24,16 @@ describe('noms', () => {
     ]);
   });
 
+  it('compare les accents à la canadienne, comme la base (collation francais_naturel)', () => {
+    const noms = ['côté', 'coté', 'côte', 'cote'].map((nom) => ({ nom }));
+    expect(trierParNom(noms).map((l) => l.nom)).toEqual([
+      'cote',
+      'côte',
+      'coté',
+      'côté',
+    ]);
+  });
+
   it('trie des personnes par nom de famille, puis par prénom', () => {
     const personnes = [
       { prenom: 'Marie', nom: 'Tremblay' },
