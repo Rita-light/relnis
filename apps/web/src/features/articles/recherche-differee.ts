@@ -4,10 +4,8 @@ import { useEffect, useState } from 'react'
 export const DELAI_RECHERCHE = 300
 
 /**
- * Le champ de recherche et la recherche de l'adresse : le champ affiche la saisie tout de suite,
- * ecrire() n'est appelé que DELAI_RECHERCHE ms après la dernière touche.
- * L'adresse peut suivre avec un temps de retard (le routeur la change dans une transition) :
- * on retient ce que le champ a envoyé, pour ne jamais écraser une lettre tapée entre-temps.
+ * Saisie affichée tout de suite ; ecrire() DELAI_RECHERCHE ms après la dernière touche.
+ * Retient ce que le champ a envoyé : l'adresse qui suit en retard n'efface pas une lettre tapée entre-temps.
  */
 export function useRechercheDifferee(recherche: string, ecrire: (recherche: string) => void) {
   const [saisie, setSaisie] = useState(recherche)

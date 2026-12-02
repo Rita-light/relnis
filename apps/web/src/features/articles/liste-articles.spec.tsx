@@ -23,7 +23,7 @@ const ligne = (n: number, autres: Partial<LigneArticle> = {}): LigneArticle => (
 const ECROU = ligne(1, {
   sku: 'ECR-12',
   nom: 'Écrou 1/2',
-  categorie: { id: RACCORDS, nom: 'Raccords' },
+  categorie: { id: RACCORDS, nom: 'Raccords', parent: { id: PLOMBERIE, nom: 'Plomberie' } },
   prixVente: '1.50',
 })
 
@@ -60,7 +60,7 @@ describe('Articles, liste', () => {
     const rangee = (await screen.findByRole('rowheader', { name: 'Écrou 1/2' })).closest('tr')!
     expect(within(rangee).getByRole('link', { name: 'Écrou 1/2' })).toHaveAttribute('href', '/articles/a-1')
     expect(within(rangee).getByText('ECR-12')).toBeInTheDocument()
-    expect(within(rangee).getByText('Raccords')).toBeInTheDocument()
+    expect(within(rangee).getByText('Plomberie › Raccords')).toBeInTheDocument()
     expect(within(rangee).getByText('Pièce')).toBeInTheDocument()
     // Intl met une espace insécable avant « $ » ; Testing Library la lit comme une espace simple.
     expect(within(rangee).getByText('1,50 $')).toBeInTheDocument()

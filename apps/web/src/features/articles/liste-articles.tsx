@@ -1,24 +1,36 @@
-import { useCallback, useEffect, type ReactNode } from 'react'
-import { Archive, ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Package, Search } from 'lucide-react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import {
+  Archive,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
+  Package,
+  Plus,
+  Search,
+} from 'lucide-react'
 import { cn } from 'cn'
 import { useTranslation } from 'react-i18next'
-import { Link, useLocation, useSearchParams } from 'react-router'
-import { useSession } from '@/app/session/contexte-session'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { usePeut, useSession } from '@/app/session/contexte-session'
 import { AttenteLecture } from '@/shared/components/attente-lecture'
+import { SuccesFormulaire } from '@/shared/components/messages-formulaire'
+import { PanneauLateral } from '@/shared/components/panneau-lateral'
 import { SelectNatif } from '@/shared/components/select-natif'
 import { TitrePage } from '@/shared/components/titre-page'
 import { REFLET, VERRE } from '@/shared/lib/effets'
 import { useLecture } from '@/shared/lib/lecture'
 import { formaterPrix } from '@/shared/lib/montants'
+import { usePanneau } from '@/shared/lib/panneau'
 import { Button } from '@/shared/ui/button'
 import { Checkbox } from '@/shared/ui/checkbox'
 import { Input } from '@/shared/ui/input'
+import { cheminCategorie, RETRAIT, rangerCategories } from './categories'
 import { cheminApi, filtreActif, lireFiltres, PAR_PAGE, RECHERCHE_MAX, versAdresse, type Filtres } from './filtres'
+import { PanneauArticle } from './panneau-article'
 import { useRechercheDifferee } from './recherche-differee'
-import type { Categorie, PageArticles } from './types'
-
-/** Espace large devant une sous-catégorie : une <option> n'accepte pas de marge. */
-const RETRAIT = String.fromCodePoint(0x2003)
+import type { Categorie, EtatNavigation, PageArticles } from './types'
 
 /** Une case vide : un tiret à l'écran, une phrase pour les lecteurs d'écran. */
 function Vide({ texte }: { texte: string }) {
@@ -74,6 +86,19 @@ export function ListeArticles() {
   const filtres = lireFiltres(parametres)
   const { lecture, relire, perime } = useLecture<PageArticles>(cheminApi(filtres))
   const { lecture: lectureCategories, relire: relireCategories } = useLecture<Categorie[]>('/categories')
+  const peutGerer = usePeut('articles.gerer')
+  const panneau = usePanneau(null)
+  // Message d'une action : un ajout ici, ou une suppression faite depuis la fiche (transmise en revenant).
+  const [message, setMessage] = useState<ReactNode>(() => (location.state as EtatNavigation | null)?.message ?? null)
+  // Lu une fois : retiré de l'historique, pour ne pas revenir au rechargement.
+  const naviguer = useNavigate()
+  useEffect(() => {
+    if ((location.state as EtatNavigation | null)?.message) {
+      void naviguer({ search: location.search }, { replace: true, state: null })
+    }
+  }, [location, naviguer])
+  /** Lien vers une fiche : elle garde la recherche, les filtres et la page, pour y revenir. */
+  const etatVersFiche: EtatNavigation = { retour: location.search }
 
   /** Change des filtres ; la page revient à 1, sauf quand on change la page elle-même. */
   const changer = useCallback(
@@ -99,10 +124,7 @@ export function ListeArticles() {
   const langue = i18n.resolvedLanguage ?? 'fr'
   const devise = etat.statut === 'connecte' ? etat.utilisateur.entreprise.devise : 'CAD'
   const categories = lectureCategories.statut === 'pret' ? lectureCategories.donnees : []
-  // Chaque catégorie principale, suivie de ses sous-catégories (décalées).
-  const optionsCategories = categories
-    .filter((c) => c.parentId === null)
-    .flatMap((principale) => [principale, ...categories.filter((c) => c.parentId === principale.id)])
+  const optionsCategories = rangerCategories(categories)
   // Catégorie de l'adresse pas (encore) dans la liste : le sélecteur le dit, au lieu d'afficher « Toutes ».
   const categorieAbsente =
     filtres.categorie !== '' && filtres.categorie !== 'aucune' && !categories.some((c) => c.id === filtres.categorie)
@@ -120,7 +142,22 @@ export function ListeArticles() {
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
       <title>{`${t('articles.titre')} · Relnis`}</title>
-      <TitrePage icone={Package}>{t('articles.titre')}</TitrePage>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <TitrePage icone={Package}>{t('articles.titre')}</TitrePage>
+        {peutGerer && (
+          <Button
+            variant="action"
+            onClick={() => {
+              setMessage(null)
+              panneau.ouvrir(null)
+            }}
+          >
+            <Plus aria-hidden="true" />
+            {t('articles.liste.nouvel')}
+          </Button>
+        )}
+      </div>
+      {message && <SuccesFormulaire>{message}</SuccesFormulaire>}
 
       <div className={cn(VERRE, REFLET, 'flex flex-col gap-4 rounded-xl border border-border/60 p-4 sm:p-6')}>
         <div className="flex flex-wrap items-end gap-3">
@@ -244,7 +281,7 @@ export function ListeArticles() {
                           {/* La fiche garde l'adresse de la liste : « Retour aux articles » y ramène. */}
                           <Link
                             to={`/articles/${article.id}`}
-                            state={{ retour: location.search }}
+                            state={etatVersFiche}
                             className="text-lien hover:underline"
                           >
                             {article.nom}
@@ -258,7 +295,11 @@ export function ListeArticles() {
                         </span>
                       </th>
                       <td className="hidden py-2 pr-3 sm:table-cell">
-                        {article.categorie?.nom ?? <Vide texte={t('articles.liste.sansCategorie')} />}
+                        {article.categorie ? (
+                          cheminCategorie(article.categorie)
+                        ) : (
+                          <Vide texte={t('articles.liste.sansCategorie')} />
+                        )}
                       </td>
                       <td className="hidden py-2 pr-3 sm:table-cell">{article.uniteBase.nom}</td>
                       <td className="py-2 text-right whitespace-nowrap tabular-nums">
@@ -325,6 +366,27 @@ export function ListeArticles() {
           </>
         )}
       </div>
+
+      {peutGerer && (
+        <PanneauLateral panneau={panneau} large>
+          <PanneauArticle
+            fermer={panneau.fermer}
+            signalerModification={panneau.signalerModification}
+            termine={(fiche) => {
+              panneau.termine()
+              setMessage(
+                <>
+                  {t('articles.liste.ajoute', { nom: fiche.nom })}{' '}
+                  <Link to={`/articles/${fiche.id}`} state={etatVersFiche} className="font-medium underline">
+                    {t('articles.liste.voirFiche')}
+                  </Link>
+                </>,
+              )
+              relire()
+            }}
+          />
+        </PanneauLateral>
+      )}
     </div>
   )
 }
