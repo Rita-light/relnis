@@ -91,7 +91,14 @@
     "NIVEAUX_DEPASSES": "Two levels at most: a subcategory cannot have subcategories.",
     "PARENTE_INVALIDE": "This parent category is not valid.",
     "PARENTE_ARCHIVEE": "Its parent category is archived: restore it first.",
-    "SOUS_CATEGORIES_ACTIVES": "Archive its subcategories first."
+    "SOUS_CATEGORIES_ACTIVES": "Archive its subcategories first.",
+    "ENVOI_EN_COURS": "An email is already being sent to this address. Try again in a moment.",
+    "COURRIEL_NON_ENVOYE": "The email could not be sent. Nothing changed: try again.",
+    "INVITATION_MODIFIEE": "The invitation changed while it was being sent (cancelled, resent or accepted). Nothing was saved.",
+    "INVITATION_ACCEPTEE": "This invitation has already been accepted.",
+    "PROPRE_COMPTE": "You cannot change your own role or deactivate your own account.",
+    "DERNIER_ADMINISTRATEUR": "The company must keep at least one active administrator.",
+    "DEJA_CONNECTE": "Someone is already signed in on this browser. Sign out first to accept this invitation."
   },
   "authentification": {
     "panneau": {
@@ -159,6 +166,20 @@
     "seConnecter": "Sign in",
     "titreLienInvalide": "Invalid link",
     "nouveauLien": "Request a new link"
+  },
+  "invitation": {
+    "titre": "Join {{entreprise}}",
+    "sousTitre": "{{invitant}} invites you to join the team on Relnis, with the {{role}} role.",
+    "courrielFixe": "Your account will be created with this email, the one that received the invitation.",
+    "creer": "Create my account",
+    "titreInvalide": "Invitation not valid",
+    "compteExiste": "This email already has a Relnis account. Sign in with it.",
+    "demanderNouvelle": "Ask the person who sent you this link for a new invitation.",
+    "seConnecter": "Sign in",
+    "titreConnecte": "Someone is already signed in",
+    "texteConnecte": "This browser is signed in to {{nom}}'s account. To accept this invitation, sign out first.",
+    "seDeconnecter": "Sign out",
+    "retourAccueil": "Back to home"
   },
   "legal": {
     "preliminaire": "Preliminary version: this text describes the application as it is today. It will be completed and validated before going live.",
@@ -230,7 +251,61 @@
       "emplacements": "Locations",
       "categories": "Categories",
       "unites": "Units",
-      "motifs": "Reasons"
+      "motifs": "Reasons",
+      "utilisateurs": "Users"
+    },
+    "utilisateurs": {
+      "titre": "Team",
+      "description": "The people who use Relnis in your company, and what their role allows.",
+      "inviter": "Invite someone",
+      "afficherDesactives": "Show deactivated accounts ({{nombre}})",
+      "nom": "Name",
+      "role": "Role",
+      "derniereConnexion": "Last sign-in",
+      "jamais": "Never",
+      "vous": "(you)",
+      "compteDesactive": "Deactivated",
+      "modifierAcces": "Edit access for {{nom}}",
+      "rolesAide": {
+        "EMPLOYE": "Records incoming and outgoing stock and transfers.",
+        "GESTIONNAIRE": "Also manages items, categories and units, and approves movements.",
+        "ADMINISTRATEUR": "Has every right, including settings and the team.",
+        "COMPTABLE": "Views stock, costs and reports, without changing anything."
+      },
+      "deconnexionAvertissement": "Changing the role or status signs the person out: they sign in again with their new rights.",
+      "enregistrerRole": "Save role",
+      "statut": "Account status",
+      "desactiverAide": "A deactivated account can no longer sign in. Its history is kept.",
+      "reactiverAide": "This account is deactivated. Reactivating it lets the person sign in again.",
+      "desactiver": "Deactivate account",
+      "reactiver": "Reactivate account",
+      "confirmerDesactivation": "Deactivate {{nom}}'s account? The person will be signed out right away.",
+      "ouiDesactiver": "Yes, deactivate",
+      "roleModifie": "New role for {{nom}}: {{role}}.",
+      "desactive": "Account deactivated: {{nom}}.",
+      "reactive": "Account reactivated: {{nom}}.",
+      "invitations": {
+        "titre": "Pending invitations",
+        "vide": "No pending invitations.",
+        "titreFormulaire": "Invite someone",
+        "aide": "They will receive an email with a link, valid for 3 days, to create their account.",
+        "envoyer": "Send invitation",
+        "envoi": "Sent",
+        "envoyeePar": "On {{date}}, by {{nom}}",
+        "statut": "Status",
+        "expireLe": "Expires on {{date}}",
+        "expiree": "Expired",
+        "renvoyer": "Resend",
+        "renvoyerA": "Resend the invitation to {{courriel}}",
+        "annuler": "Cancel",
+        "annulerA": "Cancel the invitation for {{courriel}}",
+        "confirmerAnnulation": "Cancel the invitation?",
+        "ouiAnnuler": "Yes, cancel",
+        "non": "No",
+        "envoyee": "Invitation sent to {{courriel}}.",
+        "renvoyee": "Invitation resent to {{courriel}}: the previous link no longer works.",
+        "annulee": "Invitation cancelled: {{courriel}}."
+      }
     },
     "listes": {
       "nom": "Name",

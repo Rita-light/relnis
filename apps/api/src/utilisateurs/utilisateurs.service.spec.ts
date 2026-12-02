@@ -3,10 +3,13 @@ import type { PrismaService } from '../prisma/prisma.service.js';
 import type { RedisService } from '../redis/redis.service.js';
 import { UtilisateursService } from './utilisateurs.service.js';
 
+// Un gestionnaire (son jeton et la base le disent), comme si une règle future lui donnait le droit de
+// gérer l'équipe. Aujourd'hui, la grille le lui interdit : on appelle le service directement, sans la
+// garde de la route, pour tester le filet de sécurité lui-même.
 const AUTEUR = {
   id: 'auteur',
   entrepriseId: 'e1',
-  role: Role.ADMINISTRATEUR,
+  role: Role.GESTIONNAIRE,
   sessionId: 's1',
 };
 const CIBLE = {
@@ -21,9 +24,9 @@ const CIBLE = {
 };
 
 /**
- * Transaction simulée où la cible est le seul administrateur actif (aucun autre compté). Par l'API,
- * ce cas n'arrive plus : seul un administrateur actif modifie l'équipe, et jamais lui-même. On teste
- * ici le filet de sécurité lui-même, gardé au cas où les règles évolueraient (phase 5).
+ * Transaction simulée, cohérente : la cible est le seul administrateur actif (l'auteur, gestionnaire,
+ * n'est pas compté). Par l'API, ce cas n'arrive pas aujourd'hui ; le filet de sécurité est gardé au
+ * cas où les règles évolueraient (phase 5).
  */
 const simulerTransaction = () => ({
   $executeRaw: vi.fn(), // verrou de l'entreprise

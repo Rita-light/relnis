@@ -56,6 +56,7 @@ export function PanneauElement<T extends Ligne>({
     register,
     handleSubmit,
     setError,
+    setFocus,
     formState: { errors, isSubmitting, isDirty },
   } = useForm<Valeurs>({ defaultValues: valeursInitiales(config.champs, lignes, ligne) })
   const adresse = (id: string) => `${config.chemin}/${id}`
@@ -63,6 +64,11 @@ export function PanneauElement<T extends Ligne>({
   useEffect(() => signalerModification(isDirty), [isDirty, signalerModification])
   // Une seule opération à la fois : pendant un envoi, tout le panneau est bloqué (champs et boutons).
   const enCours = occupe || isSubmitting
+  // Nom refusé par l'API : le curseur y va une fois l'envoi fini (un champ désactivé ne prend pas le focus).
+  const nomRefuse = errors.nom?.type === 'NOM_DEJA_UTILISE'
+  useEffect(() => {
+    if (nomRefuse && !enCours) setFocus('nom')
+  }, [nomRefuse, enCours, setFocus])
 
   const enregistrer = handleSubmit(async (valeurs) => {
     setErreurApi(null)
@@ -82,11 +88,7 @@ export function PanneauElement<T extends Ligne>({
       const { id, archive } = (erreur as ErreurApi).details
       const archivee = archive === true ? lignes.find((l) => l.id === id) : undefined
       setDoublonArchive(archivee ?? null)
-      setError(
-        'nom',
-        { type: 'NOM_DEJA_UTILISE', message: archivee ? t('parametres.listes.nomArchive') : '' },
-        { shouldFocus: true },
-      )
+      setError('nom', { type: 'NOM_DEJA_UTILISE', message: archivee ? t('parametres.listes.nomArchive') : '' })
     }
   })
 

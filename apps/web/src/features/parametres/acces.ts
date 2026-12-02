@@ -4,4 +4,9 @@
  * Actions qui ouvrent « Paramètres » (une suffit) : l'administrateur, et le gestionnaire pour les
  * catégories et les unités. Chaque onglet n'autorise ensuite que ses propres modifications.
  */
-export const ACTIONS_PARAMETRES = ['entreprise.parametrer', 'emplacements.gerer', 'articles.gerer'] as const
+export const ACTIONS_PARAMETRES = [
+  'entreprise.parametrer',
+  'emplacements.gerer',
+  'articles.gerer',
+  'utilisateurs.gerer',
+] as const
