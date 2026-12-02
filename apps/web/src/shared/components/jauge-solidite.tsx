@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import { cn } from 'cn'
 import { useTranslation } from 'react-i18next'
 import fr from '@/i18n/locales/fr.json'
-import { evaluerMotDePasse, SCORE_MINIMUM, type Solidite } from './solidite-mot-de-passe'
-import { MOT_DE_PASSE_MIN } from './validation'
+import { evaluerMotDePasse, SCORE_MINIMUM, type Solidite } from '@/shared/lib/solidite-mot-de-passe'
+import { MOT_DE_PASSE_MIN } from '@/shared/lib/validation'
 
 // Attente après la dernière frappe : on évalue (et on annonce) quand la personne fait une pause.
 const PAUSE_MS = 250

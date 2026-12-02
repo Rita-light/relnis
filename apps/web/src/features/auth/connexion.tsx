@@ -3,14 +3,14 @@ import { LoaderCircle } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
+import { useSession } from '@/app/session/contexte-session'
+import { InputMotDePasse } from '@/shared/components/input-mot-de-passe'
 import { ErreurChamp, ErreurFormulaire } from '@/shared/components/messages-formulaire'
-import { InputMotDePasse } from './input-mot-de-passe'
+import { aLeCode } from '@/shared/lib/erreurs'
+import { MOT_DE_PASSE_MAX, reglesCourriel } from '@/shared/lib/validation'
 import { Button } from '@/shared/ui/button'
 import { Field, FieldGroup, FieldLabel } from '@/shared/ui/field'
 import { Input } from '@/shared/ui/input'
-import { aLeCode } from '@/shared/lib/erreurs'
-import { MOT_DE_PASSE_MAX, reglesCourriel } from './validation'
-import { useSession } from '@/app/session/contexte-session'
 
 interface Valeurs {
   courriel: string

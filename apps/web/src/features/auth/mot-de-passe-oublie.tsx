@@ -4,11 +4,12 @@ import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { ErreurChamp, ErreurFormulaire, SuccesFormulaire } from '@/shared/components/messages-formulaire'
+import { appelerApi } from '@/shared/lib/api'
+import { reglesCourriel } from '@/shared/lib/validation'
 import { Button } from '@/shared/ui/button'
 import { Field, FieldGroup, FieldLabel } from '@/shared/ui/field'
 import { Input } from '@/shared/ui/input'
-import { appelerApi } from '@/shared/lib/api'
-import { ATTENTE_RENVOI_MS, DUREE_LIEN_REINITIALISATION_MINUTES, reglesCourriel } from './validation'
+import { ATTENTE_RENVOI_MS, DUREE_LIEN_REINITIALISATION_MINUTES } from './delais'
 
 /** Demande d'un lien pour choisir un nouveau mot de passe. */
 export function MotDePasseOublie() {
