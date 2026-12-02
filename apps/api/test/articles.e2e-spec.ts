@@ -561,7 +561,13 @@ describe('Articles, API (e2e)', () => {
 
   describe('GET /articles (liste)', () => {
     interface Page {
-      articles: { id: string; sku: string; nom: string; archive: boolean }[];
+      articles: {
+        id: string;
+        sku: string;
+        nom: string;
+        archive: boolean;
+        categorie: object | null;
+      }[];
       total: number;
       page: number;
       parPage: number;
@@ -726,20 +732,40 @@ describe('Articles, API (e2e)', () => {
       );
     });
 
-    it('une ligne : catégorie, unité de base, prix de vente en texte', async () => {
+    it('une ligne : catégorie avec sa principale, unité de base, prix de vente en texte', async () => {
       const page = await lister('?recherche=ecrou');
+      const plomberie = { id: categories.principale, nom: 'Plomberie' };
 
       expect(page.articles).toEqual([
         {
           id: idsC.get('Écrou'),
           sku: skuDe('Écrou'),
           nom: 'Écrou',
-          categorie: { id: categories.sous, nom: 'Raccords' },
+          categorie: {
+            id: categories.sous,
+            nom: 'Raccords',
+            parent: plomberie,
+          },
           uniteBase: { id: piece, nom: 'Pièce', symbole: 'pc' },
           prixVente: '1.50',
           archive: false,
         },
       ]);
+      // Une catégorie principale : sans parent. La fiche donne la même catégorie principale.
+      expect(
+        (await lister('?recherche=zinc')).articles[0].categorie,
+      ).toMatchObject({ nom: 'Plomberie', parent: null });
+      const fiche = await appeler(
+        'get',
+        `articles/${idsC.get('Écrou')}`,
+        acces.employeC,
+      ).expect(200);
+      expect(fiche.body.categorie).toEqual({
+        id: categories.sous,
+        nom: 'Raccords',
+        archive: false,
+        parent: plomberie,
+      });
     });
 
     it.each([

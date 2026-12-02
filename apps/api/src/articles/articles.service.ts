@@ -27,7 +27,15 @@ const FICHE = {
   sku: true,
   nom: true,
   description: true,
-  categorie: { select: { id: true, nom: true, archive: true } },
+  // Avec sa catégorie principale, pour afficher le chemin (« Plomberie › Raccords »).
+  categorie: {
+    select: {
+      id: true,
+      nom: true,
+      archive: true,
+      parent: { select: { id: true, nom: true } },
+    },
+  },
   uniteBase: { select: UNITE },
   prixVente: true,
   seuilAlerte: true,

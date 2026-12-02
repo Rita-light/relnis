@@ -11,6 +11,9 @@ interface LigneBrute {
   archive: boolean;
   categorieId: string | null;
   categorieNom: string | null;
+  /** La catégorie principale, si celle de l'article est une sous-catégorie. */
+  parentId: string | null;
+  parentNom: string | null;
   uniteId: string;
   uniteNom: string;
   uniteSymbole: string;
@@ -68,10 +71,12 @@ export const chercherArticles = async (
   const lignes = await tx.$queryRaw<LigneBrute[]>`
     SELECT a.id, a.sku, a.nom, a.prix_vente::text AS "prixVente", a.archive,
            c.id AS "categorieId", c.nom AS "categorieNom",
+           p.id AS "parentId", p.nom AS "parentNom",
            u.id AS "uniteId", u.nom AS "uniteNom", u.symbole AS "uniteSymbole"
     FROM articles a
     JOIN unites u ON u.id = a.unite_base_id
     LEFT JOIN categories c ON c.id = a.categorie_id
+    LEFT JOIN categories p ON p.id = c.categorie_parent_id
     ${where}
     ORDER BY ${colonne} COLLATE francais_naturel ${sens}, a.sku COLLATE francais_naturel ${sens}
     LIMIT ${filtres.parPage} OFFSET ${(filtres.page - 1) * filtres.parPage}`;
@@ -84,7 +89,14 @@ export const chercherArticles = async (
       categorie:
         l.categorieId === null
           ? null
-          : { id: l.categorieId, nom: l.categorieNom },
+          : {
+              id: l.categorieId,
+              nom: l.categorieNom,
+              parent:
+                l.parentId === null
+                  ? null
+                  : { id: l.parentId, nom: l.parentNom },
+            },
       uniteBase: { id: l.uniteId, nom: l.uniteNom, symbole: l.uniteSymbole },
       prixVente: l.prixVente,
       archive: l.archive,
