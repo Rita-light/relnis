@@ -95,6 +95,23 @@ export const routes: RouteObject[] = [
               { path: '/profil', lazy: async () => ({ Component: (await import('@/features/profil/profil')).Profil }) },
               // Écran réservé à une action : { element: <RoutePermise action="…" />, children: [ … ] }.
               {
+                element: <RoutePermise action="stock.voir" />,
+                children: [
+                  {
+                    path: '/articles',
+                    lazy: async () => ({
+                      Component: (await import('@/features/articles/liste-articles')).ListeArticles,
+                    }),
+                  },
+                  {
+                    path: '/articles/:id',
+                    lazy: async () => ({
+                      Component: (await import('@/features/articles/fiche-article')).FicheArticle,
+                    }),
+                  },
+                ],
+              },
+              {
                 element: <RoutePermise action={ACTIONS_PARAMETRES} />,
                 children: [
                   {

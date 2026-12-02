@@ -3,16 +3,16 @@ import { LoaderCircle, Send } from 'lucide-react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import type { Role } from '@/app/session/contexte-session'
-import { reglesCourriel } from '@/shared/lib/validation'
 import { ErreurChamp, ErreurFormulaire } from '@/shared/components/messages-formulaire'
+import { SelectNatif } from '@/shared/components/select-natif'
 import { appelerApi } from '@/shared/lib/api'
 import { aLeCode } from '@/shared/lib/erreurs'
+import { reglesCourriel } from '@/shared/lib/validation'
 import { Button } from '@/shared/ui/button'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/shared/ui/field'
 import { Input } from '@/shared/ui/input'
 import { SheetTitle } from '@/shared/ui/sheet'
 import { ROLES, type Invitation } from './equipe'
-import { SelectNatif } from './select-natif'
 
 interface Valeurs {
   courriel: string

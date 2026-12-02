@@ -26,7 +26,7 @@ Savoir ce qu'on a en stock, où, et quand recommander, avec une trace de chaque 
 
 - Isolation stricte entre entreprises (API + sécurité au niveau des lignes de PostgreSQL).
 - Le stock n'est jamais saisi à la main : il est la somme des mouvements, qui ne se modifient jamais.
-- Rien ne se supprime, on archive (seule exception : un élément de liste de base jamais utilisé) ; journal d'audit en ajout seulement.
+- Rien ne se supprime, on archive (seule exception : un élément de liste de base ou un article jamais utilisé) ; journal d'audit en ajout seulement.
 - Français par défaut, anglais disponible ; données réelles hébergées au Canada.
 
 ## Technologies
@@ -58,6 +58,7 @@ npm run db:roles-dev -w @relnis/api  # ouvre la connexion de ces rôles (mots de
 npm run db:generate -w @relnis/api
 npm run start:dev -w @relnis/api     # API : http://localhost:3000/api/docs
 npm run dev -w @relnis/web           # interface : http://localhost:5173
+npm run db:demo -w @relnis/api       # facultatif : articles de démonstration (entreprise « Plomberie Tremblay »)
 ```
 
 `npm run verifier` lance tout ce que vérifie le CI (lint, formatage, types, tests, build). Formater : `npm run format -w @relnis/api` (ou `-w @relnis/web`).

@@ -1,10 +1,12 @@
-// Comparaison et tri des noms en JavaScript, pas dans la base : l'ordre de la base dépend
-// de son système (sur certains, « eau » et « Électricité » passent après « Zinc »).
+// Comparaison et tri des noms en JavaScript, pour les listes renvoyées en entier (listes de base,
+// équipe). Les listes paginées trient dans la base, avec la collation francais_naturel (articles/liste.ts).
 
-// Ordre alphabétique français ; les nombres comptent comme des nombres (« Zone 2 » avant « Zone 10 »).
-const ORDRE = new Intl.Collator('fr', { numeric: true });
+// Français du Canada, comme la base : accents à la canadienne (cote < côte < coté < côté).
+const LANGUE = 'fr-CA';
+// Ordre alphabétique ; les nombres comptent comme des nombres (« Zone 2 » avant « Zone 10 »).
+const ORDRE = new Intl.Collator(LANGUE, { numeric: true });
 // Même nom à la casse près (« Camion » = « camion ») ; les accents comptent (« Pâte » ≠ « Pate »).
-const COMPARAISON = new Intl.Collator('fr', { sensitivity: 'accent' });
+const COMPARAISON = new Intl.Collator(LANGUE, { sensitivity: 'accent' });
 
 /** Deux noms identiques aux majuscules près. */
 export const memeNom = (a: string, b: string) =>

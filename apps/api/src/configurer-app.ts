@@ -4,9 +4,16 @@ import {
   ValidationPipe,
   VersioningType,
 } from '@nestjs/common';
+import type { ValidationError } from 'class-validator';
 import cookieParser from 'cookie-parser';
 import { ErreurApi } from './commun/erreur-api.js';
 import { FiltreErreurs } from './commun/filtre-erreurs.js';
+
+/** Règles non respectées par un champ, y compris dans ses éléments (ex. le facteur d'une conversion). */
+const contraintes = (erreur: ValidationError): string[] => [
+  ...Object.keys(erreur.constraints ?? {}),
+  ...(erreur.children ?? []).flatMap(contraintes),
+];
 
 /**
  * Réglages communs à l'application (main.ts) et aux tests de bout en bout.
@@ -43,10 +50,7 @@ export function configurerApp(app: INestApplication): void {
           {
             // ex. { courriel: ['isEmail'], motDePasse: ['minLength'] }
             champs: Object.fromEntries(
-              erreurs.map((e) => [
-                e.property,
-                Object.keys(e.constraints ?? {}),
-              ]),
+              erreurs.map((e) => [e.property, [...new Set(contraintes(e))]]),
             ),
           },
         ),

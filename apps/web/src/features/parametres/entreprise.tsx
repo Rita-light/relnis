@@ -5,33 +5,31 @@ import { Controller, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { usePeut, useSession } from '@/app/session/contexte-session'
 import { LANGUES } from '@/i18n/langues'
+import { AttenteLecture } from '@/shared/components/attente-lecture'
 import { Carte } from '@/shared/components/carte'
 import { ChoixOptions } from '@/shared/components/choix-options'
+import { ConfirmationQuitter } from '@/shared/components/confirmation-quitter'
 import { ErreurChamp, ErreurFormulaire, SuccesFormulaire } from '@/shared/components/messages-formulaire'
+import { SelectNatif } from '@/shared/components/select-natif'
 import { appelerApi } from '@/shared/lib/api'
 import { REFLET, VERRE } from '@/shared/lib/effets'
+import { useLecture } from '@/shared/lib/lecture'
+import { FORMAT_MONTANT, nombreAffiche, nombreSaisi } from '@/shared/lib/montants'
+import { useQuitterSansEnregistrer } from '@/shared/lib/quitter-sans-enregistrer'
 import { Button } from '@/shared/ui/button'
 import { Checkbox } from '@/shared/ui/checkbox'
 import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/shared/ui/field'
 import { Input } from '@/shared/ui/input'
-import { AttenteLecture } from './attente-lecture'
-import { ConfirmationQuitter } from './confirmation-quitter'
 import {
   DEVISES,
-  FORMAT_MONTANT,
   FUSEAUX_HORAIRES,
   joursDuMois,
   METHODES,
-  montantAffiche,
-  montantSaisi,
   nomsDesMois,
   REGIONS,
   type ParametresEntreprise,
 } from './entreprise-choix'
-import { useLecture } from './lecture'
 import { NoteLectureSeule } from './note-lecture-seule'
-import { useQuitterSansEnregistrer } from './quitter-sans-enregistrer'
-import { SelectNatif } from './select-natif'
 
 /** Ce que le formulaire envoie : tout, sauf l'identifiant et le pays (fixe). */
 type Valeurs = Omit<ParametresEntreprise, 'id' | 'pays' | 'adresse'> & { adresse: string }
@@ -45,7 +43,7 @@ const valeursDe = (p: ParametresEntreprise, langue: string): Valeurs => ({
   fuseauHoraire: p.fuseauHoraire,
   devise: p.devise,
   methodeValorisation: p.methodeValorisation,
-  seuilApprobation: montantAffiche(p.seuilApprobation, langue),
+  seuilApprobation: nombreAffiche(p.seuilApprobation, langue),
   stockNegatifAutorise: p.stockNegatifAutorise,
   finExerciceMois: p.finExerciceMois,
   finExerciceJour: p.finExerciceJour,
@@ -105,14 +103,17 @@ function FormulaireEntreprise({ parametres }: { parametres: ParametresEntreprise
         corps: {
           ...valeurs,
           adresse: valeurs.adresse || null,
-          seuilApprobation: montantSaisi(valeurs.seuilApprobation),
+          seuilApprobation: nombreSaisi(valeurs.seuilApprobation),
         },
       })
       reset(valeursDe(recus, langueInterface)) // valeurs mises en forme par l'API (ex. « 250,50 »)
       setEnregistre(true)
-      // Le nom est aussi dans la barre du haut : elle suit tout de suite.
-      if (etat.statut === 'connecte' && recus.nom !== etat.utilisateur.entreprise.nom) {
-        mettreAJour({ ...etat.utilisateur, entreprise: { ...etat.utilisateur.entreprise, nom: recus.nom } })
+      // Le nom (barre du haut) et la devise (montants affichés) sont aussi dans la session : elle suit tout de suite.
+      if (etat.statut === 'connecte') {
+        const { entreprise } = etat.utilisateur
+        if (recus.nom !== entreprise.nom || recus.devise !== entreprise.devise) {
+          mettreAJour({ ...etat.utilisateur, entreprise: { ...entreprise, nom: recus.nom, devise: recus.devise } })
+        }
       }
     } catch (erreur) {
       setErreurApi(erreur)
@@ -232,7 +233,7 @@ function FormulaireEntreprise({ parametres }: { parametres: ParametresEntreprise
                     aria-describedby="aide-seuil"
                     {...register('seuilApprobation', {
                       required: true,
-                      validate: (saisie) => FORMAT_MONTANT.test(montantSaisi(saisie)),
+                      validate: (saisie) => FORMAT_MONTANT.test(nombreSaisi(saisie)),
                     })}
                   />
                   <span

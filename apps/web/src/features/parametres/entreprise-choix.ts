@@ -1,5 +1,5 @@
-// Mêmes listes et règles que l'API (apps/api/src/entreprise/parametres.ts, src/commun/montants.ts) :
-// une erreur s'affiche avant même l'envoi. Libellés : parametres.* dans locales.
+// Mêmes listes et règles que l'API (apps/api/src/entreprise/parametres.ts) : une erreur s'affiche
+// avant même l'envoi. Montants : @/shared/lib/montants. Libellés : parametres.* dans locales.
 
 /** Provinces et territoires du Canada. */
 export const REGIONS = ['AB', 'BC', 'MB', 'NB', 'NL', 'NS', 'NT', 'NU', 'ON', 'PE', 'QC', 'SK', 'YT'] as const
@@ -35,16 +35,6 @@ export interface ParametresEntreprise {
   finExerciceMois: number
   finExerciceJour: number
 }
-
-/** Montant positif, au plus 2 décimales, avec un point (forme envoyée à l'API). */
-export const FORMAT_MONTANT = /^\d{1,10}(\.\d{1,2})?$/
-
-/** Montant tapé (« 250,5 » ou « 250.5 ») : la virgule devient un point, comme l'attend l'API. */
-export const montantSaisi = (saisie: string) => saisie.trim().replace(',', '.')
-
-/** Montant reçu (« 250.50 ») : avec la virgule en français (« 250,50 »). */
-export const montantAffiche = (montant: string, langue: string) =>
-  langue.startsWith('fr') ? montant.replace('.', ',') : montant
 
 // Février : 28, car le 29 n'existe pas chaque année (même règle que l'API).
 const JOURS_PAR_MOIS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]

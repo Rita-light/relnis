@@ -2,8 +2,9 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import type { UtilisateurConnecte } from '../auth/session.js';
 import { ErreurApi } from '../commun/erreur-api.js';
 import { memeNom, trierParNom } from '../commun/noms.js';
-import { Prisma } from '../generated/prisma/client.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import { enregistrerAuJournal, type Provenance } from '../journal/journal.js';
+import { codePrisma } from '../prisma/erreurs.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { verrouiller } from '../prisma/verrou.js';
 
@@ -18,12 +19,6 @@ export interface LigneListe {
 
 /** Une ligne sans son identifiant : ce qu'on crée, ou ce qu'on vérifie avant d'écrire. */
 export type Valeurs<Ligne extends LigneListe> = Omit<Ligne, 'id'>;
-
-/** Code d'erreur de la base renvoyé par Prisma (ex. P2002 : doublon ; P2003 : ligne utilisée). */
-const codePrisma = (erreur: unknown) =>
-  erreur instanceof Prisma.PrismaClientKnownRequestError
-    ? erreur.code
-    : undefined;
 
 const nomDejaUtilise = (details?: Pick<LigneListe, 'id' | 'archive'>) =>
   new ErreurApi(

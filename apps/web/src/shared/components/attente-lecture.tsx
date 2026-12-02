@@ -1,8 +1,8 @@
 import { LoaderCircle, RotateCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ErreurFormulaire } from '@/shared/components/messages-formulaire'
+import type { Lecture } from '@/shared/lib/lecture'
 import { Button } from '@/shared/ui/button'
-import type { Lecture } from './lecture'
 
 /** Pendant la lecture : un indicateur. Si elle échoue : l'erreur et « Réessayer ». */
 export function AttenteLecture({ lecture, relire }: { lecture: Lecture<unknown>; relire: () => void }) {

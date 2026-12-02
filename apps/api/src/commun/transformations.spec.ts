@@ -1,5 +1,8 @@
 import {
+  booleenDeRequete,
+  chacunSansEspacesAutour,
   courrielNormalise,
+  majusculesSansEspacesAutour,
   sansEspacesAutour,
   texteOuNull,
 } from './transformations.js';
@@ -21,9 +24,28 @@ describe('transformations des DTO', () => {
     expect(texteOuNull({ value: '   ' })).toBeNull();
   });
 
+  it('met un SKU en majuscules, sans espaces autour', () => {
+    expect(majusculesSansEspacesAutour({ value: ' pvc-12 ' })).toBe('PVC-12');
+  });
+
+  it('« true » et « false » d’une adresse deviennent des booléens ; le reste ne change pas', () => {
+    expect(booleenDeRequete({ value: 'true' })).toBe(true);
+    expect(booleenDeRequete({ value: 'false' })).toBe(false);
+    expect(booleenDeRequete({ value: 'oui' })).toBe('oui');
+  });
+
+  it('retire les espaces autour de chaque texte d’une liste', () => {
+    expect(chacunSansEspacesAutour({ value: [' 123 ', 456] })).toEqual([
+      '123',
+      456,
+    ]);
+  });
+
   it('laisse intacte une valeur qui n’est pas du texte (la validation la refusera ensuite)', () => {
     expect(sansEspacesAutour({ value: 42 })).toBe(42);
     expect(courrielNormalise({ value: null })).toBeNull();
     expect(texteOuNull({ value: 42 })).toBe(42);
+    expect(majusculesSansEspacesAutour({ value: 42 })).toBe(42);
+    expect(chacunSansEspacesAutour({ value: '123' })).toBe('123');
   });
 });

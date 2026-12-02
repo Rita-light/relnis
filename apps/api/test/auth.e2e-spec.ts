@@ -438,7 +438,10 @@ describe('Authentification (e2e)', () => {
 
       const res = await navigateur.get('/api/v1/auth/moi').expect(200);
       expect(res.body.courriel).toBe(courriel);
-      expect(res.body.entreprise.nom).toBe('Plomberie Test');
+      expect(res.body.entreprise).toMatchObject({
+        nom: 'Plomberie Test',
+        devise: 'CAD',
+      });
       expect(res.body).not.toHaveProperty('motDePasseHache');
     });
 

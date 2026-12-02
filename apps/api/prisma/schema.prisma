@@ -55,6 +55,9 @@ model Entreprise {
   categories   Categorie[]
   unites       Unite[]
   motifs       Motif[]
+  articles     Article[]
+  codesBarres  CodeBarres[]
+  conversions  ConversionArticle[]
 
   @@map("entreprises")
 }
@@ -284,6 +287,7 @@ model Categorie {
   entreprise     Entreprise  @relation(fields: [entrepriseId], references: [id], onDelete: Restrict)
   parent         Categorie?  @relation("SousCategories", fields: [parentId, entrepriseId], references: [id, entrepriseId], onDelete: Restrict, onUpdate: Restrict)
   sousCategories Categorie[] @relation("SousCategories")
+  articles       Article[]
 
   @@unique([id, entrepriseId])
   @@unique([entrepriseId, parentId, nom])
@@ -301,8 +305,11 @@ model Unite {
   creeLe       DateTime @default(now()) @map("cree_le") @db.Timestamptz(3)
   modifieLe    DateTime @updatedAt @map("modifie_le") @db.Timestamptz(3)
 
-  entreprise Entreprise @relation(fields: [entrepriseId], references: [id], onDelete: Restrict)
+  entreprise     Entreprise          @relation(fields: [entrepriseId], references: [id], onDelete: Restrict)
+  articlesEnBase Article[]           @relation("UniteBase")
+  conversions    ConversionArticle[]
 
+  @@unique([id, entrepriseId])
   @@unique([entrepriseId, nom])
   @@map("unites")
 }
@@ -331,4 +338,77 @@ model Motif {
   // Le même nom peut servir à deux types (ex. « Perte » en sortie et en ajustement).
   @@unique([entrepriseId, type, nom])
   @@map("motifs")
+}
+
+// ── Articles (étape 4 de la phase 1) ───────────────────────────────────────
+// Le catalogue de l'entreprise. Les quantités (stock, mouvements) arrivent à l'étape 5.
+
+/// Un article. Archivé plutôt que supprimé dès qu'il a servi ; jamais utilisé, il peut être supprimé
+/// (avec ses codes-barres et ses unités secondaires). SKU et codes-barres uniques dans l'entreprise.
+model Article {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  entrepriseId String   @map("entreprise_id") @db.Uuid
+  /// Code interne, toujours en majuscules (ex. PVC-12).
+  sku          String   @db.VarChar(50)
+  nom          String   @db.VarChar(200)
+  description  String?  @db.VarChar(1000)
+  /// Null : sans catégorie.
+  categorieId  String?  @map("categorie_id") @db.Uuid
+  /// Verrouillée dès la création (la base le refuse) : les quantités sont comptées dans cette unité.
+  uniteBaseId  String   @map("unite_base_id") @db.Uuid
+  prixVente    Decimal? @map("prix_vente") @db.Decimal(12, 2)
+  /// En unité de base ; en dessous, le stock est bas (étape 5).
+  seuilAlerte  Decimal? @map("seuil_alerte") @db.Decimal(14, 3)
+  archive      Boolean  @default(false)
+  creeLe       DateTime @default(now()) @map("cree_le") @db.Timestamptz(3)
+  modifieLe    DateTime @updatedAt @map("modifie_le") @db.Timestamptz(3)
+
+  entreprise  Entreprise          @relation(fields: [entrepriseId], references: [id], onDelete: Restrict)
+  categorie   Categorie?          @relation(fields: [categorieId, entrepriseId], references: [id, entrepriseId], onDelete: Restrict, onUpdate: Restrict)
+  uniteBase   Unite               @relation("UniteBase", fields: [uniteBaseId, entrepriseId], references: [id, entrepriseId], onDelete: Restrict, onUpdate: Restrict)
+  codesBarres CodeBarres[]
+  conversions ConversionArticle[]
+
+  @@unique([id, entrepriseId])
+  @@unique([entrepriseId, sku])
+  @@index([categorieId])
+  @@index([uniteBaseId])
+  @@map("articles")
+}
+
+/// Un code-barres d'un article (un article peut en avoir plusieurs). Unique dans l'entreprise :
+/// un scan trouve toujours un seul article, archivé compris.
+model CodeBarres {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  entrepriseId String   @map("entreprise_id") @db.Uuid
+  articleId    String   @map("article_id") @db.Uuid
+  code         String   @db.VarChar(64)
+  creeLe       DateTime @default(now()) @map("cree_le") @db.Timestamptz(3)
+
+  entreprise Entreprise @relation(fields: [entrepriseId], references: [id], onDelete: Restrict)
+  article    Article    @relation(fields: [articleId, entrepriseId], references: [id, entrepriseId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([entrepriseId, code])
+  @@index([articleId])
+  @@map("codes_barres")
+}
+
+/// Une unité secondaire d'un article : 1 unité = facteur × l'unité de base (ex. 1 boîte = 100 pièces).
+model ConversionArticle {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  entrepriseId String   @map("entreprise_id") @db.Uuid
+  articleId    String   @map("article_id") @db.Uuid
+  uniteId      String   @map("unite_id") @db.Uuid
+  facteur      Decimal  @db.Decimal(14, 4)
+  creeLe       DateTime @default(now()) @map("cree_le") @db.Timestamptz(3)
+  modifieLe    DateTime @updatedAt @map("modifie_le") @db.Timestamptz(3)
+
+  entreprise Entreprise @relation(fields: [entrepriseId], references: [id], onDelete: Restrict)
+  article    Article    @relation(fields: [articleId, entrepriseId], references: [id, entrepriseId], onDelete: Restrict, onUpdate: Restrict)
+  unite      Unite      @relation(fields: [uniteId, entrepriseId], references: [id, entrepriseId], onDelete: Restrict, onUpdate: Restrict)
+
+  // Une seule conversion par unité pour un article.
+  @@unique([articleId, uniteId])
+  @@index([uniteId])
+  @@map("conversions_articles")
 }

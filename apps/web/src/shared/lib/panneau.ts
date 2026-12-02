@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useQuitterSansEnregistrer } from './quitter-sans-enregistrer'
+import { useQuitterSansEnregistrer } from '@/shared/lib/quitter-sans-enregistrer'
 
 /**
  * Un panneau latéral de formulaire : ce qu'il montre, s'il est ouvert, et la saisie en cours.

@@ -78,7 +78,8 @@ describe('Rôles de la base (e2e)', () => {
   });
 
   // Test de garde : une migration qui donnerait DELETE ailleurs (mouvements, journal…) le fait échouer.
-  it('relnis_app ne peut supprimer que dans les 4 listes de base (ce qui n’a jamais servi)', async () => {
+  // Articles : un article jamais utilisé, et un code-barres ou une unité secondaire retirés d'un article.
+  it('relnis_app ne peut supprimer que dans les 4 listes de base et les articles (ce qui n’a jamais servi)', async () => {
     const tables = await app.$queryRaw<{ nom: string }[]>`
       SELECT c.relname AS nom
       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -86,7 +87,10 @@ describe('Rôles de la base (e2e)', () => {
         AND has_table_privilege(current_user, c.oid, 'DELETE')
       ORDER BY 1`;
     expect(tables.map((t) => t.nom)).toEqual([
+      'articles',
       'categories',
+      'codes_barres',
+      'conversions_articles',
       'emplacements',
       'motifs',
       'unites',
