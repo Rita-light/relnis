@@ -13,6 +13,7 @@ Installation : voir le [README principal](../../README.md). Commandes à lancer 
 | `npm run db:migrate -w @relnis/api -- --name <nom>` | Nouvelle migration |
 | `npm run db:generate -w @relnis/api` | Régénère le client Prisma après un changement du schéma |
 | `npm run db:studio -w @relnis/api` | Voir les tables |
+| `npm run db:demo -w @relnis/api` | Local : complète l'entreprise « Plomberie Tremblay » (emplacements, catégories, articles) ; relançable, ne supprime rien (`-- --essai` : fait tout, puis annule) |
 
 ## Adresses
 
