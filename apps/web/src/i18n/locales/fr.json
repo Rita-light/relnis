@@ -4,7 +4,8 @@
     "chargement": "Chargement…",
     "nouvelOnglet": "(s'ouvre dans un nouvel onglet)",
     "retourConnexion": "Retour à la connexion",
-    "reessayer": "Réessayer"
+    "reessayer": "Réessayer",
+    "fermerPanneau": "Fermer le panneau"
   },
   "champs": {
     "courriel": "Courriel",
@@ -313,7 +314,6 @@
       "afficherArchives": "Afficher les éléments archivés ({{nombre}})",
       "modifier": "Modifier",
       "modifierNom": "Modifier « {{nom}} »",
-      "fermer": "Fermer le panneau",
       "enregistrer": "Enregistrer",
       "annuler": "Annuler",
       "archiver": "Archiver",

@@ -4,7 +4,8 @@
     "chargement": "Loading…",
     "nouvelOnglet": "(opens in a new tab)",
     "retourConnexion": "Back to sign in",
-    "reessayer": "Try again"
+    "reessayer": "Try again",
+    "fermerPanneau": "Close the panel"
   },
   "champs": {
     "courriel": "Email",
@@ -313,7 +314,6 @@
       "afficherArchives": "Show archived items ({{nombre}})",
       "modifier": "Edit",
       "modifierNom": "Edit “{{nom}}”",
-      "fermer": "Close the panel",
       "enregistrer": "Save",
       "annuler": "Cancel",
       "archiver": "Archive",

@@ -5,17 +5,20 @@ import { Controller, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { usePeut, useSession } from '@/app/session/contexte-session'
 import { LANGUES } from '@/i18n/langues'
+import { AttenteLecture } from '@/shared/components/attente-lecture'
 import { Carte } from '@/shared/components/carte'
 import { ChoixOptions } from '@/shared/components/choix-options'
+import { ConfirmationQuitter } from '@/shared/components/confirmation-quitter'
 import { ErreurChamp, ErreurFormulaire, SuccesFormulaire } from '@/shared/components/messages-formulaire'
+import { SelectNatif } from '@/shared/components/select-natif'
 import { appelerApi } from '@/shared/lib/api'
 import { REFLET, VERRE } from '@/shared/lib/effets'
+import { useLecture } from '@/shared/lib/lecture'
+import { useQuitterSansEnregistrer } from '@/shared/lib/quitter-sans-enregistrer'
 import { Button } from '@/shared/ui/button'
 import { Checkbox } from '@/shared/ui/checkbox'
 import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/shared/ui/field'
 import { Input } from '@/shared/ui/input'
-import { AttenteLecture } from './attente-lecture'
-import { ConfirmationQuitter } from './confirmation-quitter'
 import {
   DEVISES,
   FORMAT_MONTANT,
@@ -28,10 +31,7 @@ import {
   REGIONS,
   type ParametresEntreprise,
 } from './entreprise-choix'
-import { useLecture } from './lecture'
 import { NoteLectureSeule } from './note-lecture-seule'
-import { useQuitterSansEnregistrer } from './quitter-sans-enregistrer'
-import { SelectNatif } from './select-natif'
 
 /** Ce que le formulaire envoie : tout, sauf l'identifiant et le pays (fixe). */
 type Valeurs = Omit<ParametresEntreprise, 'id' | 'pays' | 'adresse'> & { adresse: string }

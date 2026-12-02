@@ -4,12 +4,12 @@ import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import type { Role } from '@/app/session/contexte-session'
 import { ErreurFormulaire } from '@/shared/components/messages-formulaire'
+import { SelectNatif } from '@/shared/components/select-natif'
 import { appelerApi } from '@/shared/lib/api'
 import { Button } from '@/shared/ui/button'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/shared/ui/field'
 import { SheetTitle } from '@/shared/ui/sheet'
 import { nomComplet, ROLES, type Personne } from './equipe'
-import { SelectNatif } from './select-natif'
 
 /**
  * L'accès d'une personne : son rôle, et son statut (désactiver, réactiver). Un changement la déconnecte

@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react'
 import { cn } from 'cn'
 import { useTranslation } from 'react-i18next'
+import { ConfirmationQuitter } from '@/shared/components/confirmation-quitter'
 import { VERRE_MENU } from '@/shared/lib/effets'
+import type { Panneau } from '@/shared/lib/panneau'
 import { Sheet, SheetContent } from '@/shared/ui/sheet'
-import { ConfirmationQuitter } from './confirmation-quitter'
-import type { Panneau } from './panneau'
 
 /** Le panneau en verre, à droite (presque toute la largeur sur téléphone), avec sa confirmation. */
 export function PanneauLateral<T>({ panneau, children }: { panneau: Panneau<T>; children: ReactNode }) {
@@ -21,7 +21,7 @@ export function PanneauLateral<T>({ panneau, children }: { panneau: Panneau<T>; 
     >
       <SheetContent
         cote="droite"
-        libelleFermer={t('parametres.listes.fermer')}
+        libelleFermer={t('commun.fermerPanneau')}
         className={cn(
           VERRE_MENU,
           'w-full gap-5 overflow-y-auto border-l border-border/60 p-6 text-popover-foreground sm:max-w-md',
