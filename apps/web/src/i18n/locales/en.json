@@ -3,7 +3,8 @@
     "langue": "Language",
     "chargement": "Loading…",
     "nouvelOnglet": "(opens in a new tab)",
-    "retourConnexion": "Back to sign in"
+    "retourConnexion": "Back to sign in",
+    "reessayer": "Try again"
   },
   "champs": {
     "courriel": "Email",
@@ -82,7 +83,15 @@
     "ERREUR_INTERNE": "An unexpected error occurred. Please try again.",
     "MOT_DE_PASSE_ACTUEL_INCORRECT": "Your current password is incorrect.",
     "MOT_DE_PASSE_IDENTIQUE": "Choose a password different from your current one.",
-    "MOT_DE_PASSE_DEJA_CHANGE": "Your password was just changed elsewhere. Please sign in again."
+    "MOT_DE_PASSE_DEJA_CHANGE": "Your password was just changed elsewhere. Please sign in again.",
+    "PERMISSION_REFUSEE": "Your role does not allow this action.",
+    "INTROUVABLE": "This item no longer exists. Reload the page.",
+    "NOM_DEJA_UTILISE": "This name is already used.",
+    "ELEMENT_UTILISE": "This item has already been used: it cannot be deleted. Archive it instead.",
+    "NIVEAUX_DEPASSES": "Two levels at most: a subcategory cannot have subcategories.",
+    "PARENTE_INVALIDE": "This parent category is not valid.",
+    "PARENTE_ARCHIVEE": "Its parent category is archived: restore it first.",
+    "SOUS_CATEGORIES_ACTIVES": "Archive its subcategories first."
   },
   "authentification": {
     "panneau": {
@@ -161,7 +170,8 @@
       "titre": "Main menu",
       "ouvrir": "Open the menu",
       "fermer": "Close the menu",
-      "accueil": "Home"
+      "accueil": "Home",
+      "parametres": "Settings"
     },
     "profil": {
       "ouvrir": "{{nom}}'s account",
@@ -203,6 +213,166 @@
       "changer": "Change password",
       "reussi": "Password changed.",
       "reussiAvecSessions": "Password changed. Your other open sessions ({{nombre}}) were closed: you will need to sign in there again."
+    }
+  },
+  "nonEnregistre": {
+    "titre": "Unsaved changes",
+    "texte": "If you leave now, your changes will be lost.",
+    "rester": "Keep editing",
+    "quitter": "Leave without saving"
+  },
+  "parametres": {
+    "titre": "Settings",
+    "sousMenu": "Settings sections",
+    "lectureSeule": "You can view this section; only an administrator can change it.",
+    "onglets": {
+      "entreprise": "Company",
+      "emplacements": "Locations",
+      "categories": "Categories",
+      "unites": "Units",
+      "motifs": "Reasons"
+    },
+    "listes": {
+      "nom": "Name",
+      "actions": "Actions",
+      "afficherArchives": "Show archived items ({{nombre}})",
+      "modifier": "Edit",
+      "modifierNom": "Edit “{{nom}}”",
+      "fermer": "Close the panel",
+      "enregistrer": "Save",
+      "annuler": "Cancel",
+      "archiver": "Archive",
+      "restaurer": "Restore",
+      "supprimer": "Delete",
+      "archivageAide": "An archived item is no longer offered in forms, but its history is kept. Only an item that has never been used can be deleted.",
+      "enregistrerDabord": "Save or cancel your changes first.",
+      "confirmerSuppression": "Delete “{{nom}}” permanently?",
+      "ouiSupprimer": "Yes, delete",
+      "garder": "No, keep it",
+      "nomArchive": "This name belongs to an archived item.",
+      "restaurerDoublon": "Restore “{{nom}}”",
+      "ajoute": "Item added: “{{nom}}”.",
+      "enregistre": "Item saved: “{{nom}}”.",
+      "archive": "Item archived: “{{nom}}”.",
+      "restaure": "Item restored: “{{nom}}”.",
+      "supprime": "Item deleted: “{{nom}}”."
+    },
+    "emplacements": {
+      "titre": "Locations",
+      "description": "The places where your stock is kept: warehouses, stores, vehicles, job sites.",
+      "ajouter": "Add a location",
+      "nouveau": "New location",
+      "modifier": "Edit location",
+      "vide": "No locations to show.",
+      "archive": "Archived",
+      "type": "Type",
+      "types": {
+        "ENTREPOT": "Warehouse",
+        "MAGASIN": "Store",
+        "VEHICULE": "Vehicle",
+        "CHANTIER": "Job site"
+      },
+      "adresse": "Address",
+      "adresseFacultative": "Address (optional)"
+    },
+    "categories": {
+      "titre": "Categories",
+      "description": "To organize your items, on two levels (e.g. Plumbing, then Fittings).",
+      "ajouter": "Add a category",
+      "nouveau": "New category",
+      "modifier": "Edit category",
+      "vide": "No categories to show.",
+      "archive": "Archived",
+      "parente": "Parent category",
+      "aucune": "None (main category)",
+      "parenteAide": "Two levels at most: a main category, then its subcategories."
+    },
+    "unites": {
+      "titre": "Units",
+      "description": "The units you count your items in (e.g. piece, box, metre).",
+      "ajouter": "Add a unit",
+      "nouveau": "New unit",
+      "modifier": "Edit unit",
+      "vide": "No units to show.",
+      "archive": "Archived",
+      "symbole": "Symbol",
+      "symboleAide": "Abbreviation shown after quantities (e.g. “bx” for box)."
+    },
+    "motifs": {
+      "titre": "Reasons",
+      "description": "The reasons offered when recording a stock movement (e.g. purchase, sale, loss).",
+      "ajouter": "Add a reason",
+      "nouveau": "New reason",
+      "modifier": "Edit reason",
+      "vide": "No reasons to show.",
+      "archive": "Archived",
+      "type": "For movements",
+      "types": {
+        "ENTREE": "Incoming",
+        "SORTIE": "Outgoing",
+        "AJUSTEMENT": "Adjustment"
+      }
+    },
+    "entreprise": {
+      "identite": "Identity",
+      "adresse": "Address (optional)",
+      "regionLangue": "Region and language",
+      "region": "Province or territory",
+      "regionAide": "Used to calculate taxes.",
+      "fuseauHoraire": "Time zone",
+      "fuseauAide": "For the dates and times of movements and reports.",
+      "langue": "Default language",
+      "langueAide": "Suggested to the people you invite.",
+      "devise": "Currency",
+      "stockCouts": "Stock and costs",
+      "methode": "Costing method",
+      "methodes": {
+        "COUT_MOYEN": "Average cost",
+        "PEPS": "First in, first out (FIFO)"
+      },
+      "methodeAide": "Average cost: each item has the average cost of its purchases. FIFO: the oldest purchases go out first.",
+      "seuil": "Approval threshold",
+      "seuilAide": "In {{devise}}. Above this amount, a movement made by an employee waits for a manager's approval.",
+      "seuilInvalide": "Enter an amount of 0 or more, with at most 2 decimals (e.g. 250 or 250.50).",
+      "stockNegatif": "Allow negative stock",
+      "stockNegatifAide": "An outgoing movement may exceed the quantity in stock. Not recommended: quantities and costs become less reliable.",
+      "exercice": "Fiscal year",
+      "finExercice": "End of the fiscal year",
+      "mois": "Month",
+      "jour": "Day",
+      "exerciceAide": "Last day of your financial year (often December 31).",
+      "enregistrer": "Save settings",
+      "enregistre": "Settings saved."
+    },
+    "regions": {
+      "AB": "Alberta",
+      "BC": "British Columbia",
+      "MB": "Manitoba",
+      "NB": "New Brunswick",
+      "NL": "Newfoundland and Labrador",
+      "NS": "Nova Scotia",
+      "NT": "Northwest Territories",
+      "NU": "Nunavut",
+      "ON": "Ontario",
+      "PE": "Prince Edward Island",
+      "QC": "Quebec",
+      "SK": "Saskatchewan",
+      "YT": "Yukon"
+    },
+    "fuseaux": {
+      "America/St_Johns": "Newfoundland",
+      "America/Halifax": "Atlantic",
+      "America/Toronto": "Eastern (Quebec, Ontario)",
+      "America/Winnipeg": "Central (Manitoba)",
+      "America/Regina": "Saskatchewan (no daylight saving time)",
+      "America/Edmonton": "Mountain (Alberta)",
+      "America/Vancouver": "Pacific (British Columbia)",
+      "America/Whitehorse": "Yukon"
+    },
+    "devises": {
+      "CAD": "Canadian dollar (CAD)",
+      "USD": "US dollar (USD)",
+      "EUR": "Euro (EUR)"
     }
   },
   "introuvable": {

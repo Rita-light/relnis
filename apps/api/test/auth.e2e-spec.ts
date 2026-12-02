@@ -176,6 +176,13 @@ describe('Authentification (e2e)', () => {
     await prisma.session.deleteMany({ where: { utilisateurId: { in: ids } } });
     await prisma.jeton.deleteMany({ where: { utilisateurId: { in: ids } } });
     await prisma.utilisateur.deleteMany({ where: { id: { in: ids } } });
+    // Données de départ créées à l'inscription : elles retiennent l'entreprise (clé RESTRICT).
+    const entreprises = {
+      entrepriseId: { in: utilisateurs.map((u) => u.entrepriseId) },
+    };
+    await prisma.emplacement.deleteMany({ where: entreprises });
+    await prisma.unite.deleteMany({ where: entreprises });
+    await prisma.motif.deleteMany({ where: entreprises });
     await prisma.entreprise.deleteMany({
       where: { id: { in: utilisateurs.map((u) => u.entrepriseId) } },
     });
@@ -215,6 +222,34 @@ describe('Authentification (e2e)', () => {
       expect(utilisateur.entreprise.langue).toBe('en');
       await inscrire({ ...nouvelleInscription(), langue: 'de' }).expect(400);
     });
+
+    it.each([
+      ['fr', 'Entrepôt principal', 'Pièce', 'Vente'],
+      ['en', 'Main warehouse', 'Piece', 'Sale'],
+    ])(
+      'donne des exemples à la nouvelle entreprise, dans sa langue (%s)',
+      async (langue, emplacement, unite, motif) => {
+        const res = await inscrire({ ...nouvelleInscription(), langue }).expect(
+          201,
+        );
+        const entrepriseId: string = res.body.entrepriseId;
+
+        const [emplacements, unites, motifs] = await Promise.all([
+          prisma.emplacement.findMany({ where: { entrepriseId } }),
+          prisma.unite.findMany({ where: { entrepriseId } }),
+          prisma.motif.findMany({ where: { entrepriseId } }),
+        ]);
+        expect(emplacements.map((e) => e.nom)).toEqual([emplacement]);
+        expect(unites).toHaveLength(8);
+        expect(unites.map((u) => u.nom)).toContain(unite);
+        expect(motifs).toHaveLength(9);
+        expect(motifs.map((m) => m.nom)).toContain(motif);
+        // Rien d'archivé : les exemples sont prêts à servir.
+        expect(
+          [...emplacements, ...unites, ...motifs].some((l) => l.archive),
+        ).toBe(false);
+      },
+    );
 
     it('enregistre le courriel en minuscules', async () => {
       const donnees = nouvelleInscription();
@@ -823,6 +858,7 @@ describe('Authentification (e2e)', () => {
       ['une langue inconnue', { langue: 'de' }],
       ['un thème inconnu', { theme: 'ROSE' }],
       ['un prénom vide', { prenom: '   ' }],
+      ['un prénom à null', { prenom: null }],
       ['son rôle', { role: 'ADMINISTRATEUR' }],
       ['son courriel', { courriel: 'autre@exemple.ca' }],
       ['son entreprise', { entrepriseId: randomUUID() }],

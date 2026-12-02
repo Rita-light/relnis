@@ -27,9 +27,11 @@ Un fichier vit dans sa fonctionnalité ; il monte dans `shared/` seulement quand
 
 ## Règles
 
-- **Pages** : chacune est téléchargée à sa première ouverture (`lazy` dans `src/app/routes.tsx`, en forme fonction) ; une nouvelle page s'ajoute de la même façon. Un écran connecté se range sous le cadre ; sa section du menu = une ligne dans `SECTIONS` (`src/app/cadre/navigation.tsx`), avec l'action exigée.
+- **Pages** : chacune est téléchargée à sa première ouverture (`lazy` dans `src/app/routes.tsx`, en forme fonction) ; une nouvelle page s'ajoute de la même façon. Un écran connecté se range sous le cadre ; sa section du menu = une ligne dans `SECTIONS` (`src/app/cadre/navigation.tsx`), avec l'action exigée (ou une liste : une seule suffit).
 - **Permissions** : `usePeut('articles.gerer')` cache un bouton ; `<RoutePermise action="…">` affiche « Accès refusé » sur un écran interdit. Pour l'affichage seulement : l'API vérifie toujours.
 - **Mise en page** : `TitrePage` (icône Océan) en haut de chaque écran, `Carte` pour chaque bloc ; verre et reflet tirés de `src/shared/lib/effets.ts` (opaques si le système demande moins de transparence).
+- **Formulaires** : pendant l'envoi, tout le formulaire est désactivé (`<fieldset disabled>`) ; une saisie non enregistrée est protégée avant de quitter (`useQuitterSansEnregistrer` + `ConfirmationQuitter`, dans `src/features/parametres` pour l'instant).
+- **Listes de base** : une liste = une configuration dans `src/features/parametres/listes.tsx` ; tableau, panneau, archivage et suppression sont communs (`liste-de-base.tsx`).
 - **Textes** : jamais en dur ; une clé dans `src/i18n/locales/fr.json` et `en.json`, affichée avec `t('ecran.cle')`.
 - **Documents légaux** : trop longs pour `fr.json`, ils sont dans `src/features/legal/documents.fr.ts` et `.en.ts` (même forme imposée par le type).
 - **Langues** : en ajouter une = une ligne dans `src/i18n/langues.ts` + un fichier `src/i18n/locales/xx.json` (+ ses documents légaux).

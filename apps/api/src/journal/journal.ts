@@ -14,6 +14,20 @@ export const ACTIONS_JOURNAL = [
   'auth.reutilisation_detectee',
   'utilisateur.profil_modifie',
   'utilisateur.mot_de_passe_change',
+  'entreprise.parametres_modifies',
+  // Listes de base (modifie : archiver et restaurer compris)
+  'emplacement.cree',
+  'emplacement.modifie',
+  'emplacement.supprime',
+  'categorie.cree',
+  'categorie.modifie',
+  'categorie.supprime',
+  'unite.cree',
+  'unite.modifie',
+  'unite.supprime',
+  'motif.cree',
+  'motif.modifie',
+  'motif.supprime',
 ] as const;
 
 export type ActionJournal = (typeof ACTIONS_JOURNAL)[number];

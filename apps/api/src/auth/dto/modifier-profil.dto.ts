@@ -1,23 +1,17 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import {
-  IsEnum,
-  IsIn,
-  IsNotEmpty,
-  IsOptional,
-  IsString,
-  MaxLength,
-} from 'class-validator';
+import { IsEnum, IsIn, IsNotEmpty, IsString, MaxLength } from 'class-validator';
 import { sansEspacesAutour } from '../../commun/transformations.js';
+import { Facultatif } from '../../commun/validations.js';
 import { Theme } from '../../generated/prisma/enums.js';
 
 /** Langues de l'interface (comme apps/web/src/i18n/langues.ts). */
 export const LANGUES = ['fr', 'en'] as const;
 
-/** Ce que chacun peut changer dans son profil ; un champ absent reste tel quel. */
+/** Ce que chacun peut changer dans son profil ; un champ absent reste tel quel, null est refusé. */
 export class ModifierProfilDto {
   @ApiPropertyOptional({ example: 'Marie', maxLength: 100 })
-  @IsOptional()
+  @Facultatif()
   @Transform(sansEspacesAutour)
   @IsString()
   @IsNotEmpty()
@@ -25,7 +19,7 @@ export class ModifierProfilDto {
   prenom?: string;
 
   @ApiPropertyOptional({ example: 'Tremblay', maxLength: 100 })
-  @IsOptional()
+  @Facultatif()
   @Transform(sansEspacesAutour)
   @IsString()
   @IsNotEmpty()
@@ -33,12 +27,12 @@ export class ModifierProfilDto {
   nom?: string;
 
   @ApiPropertyOptional({ enum: LANGUES, example: 'fr' })
-  @IsOptional()
+  @Facultatif()
   @IsIn(LANGUES)
   langue?: (typeof LANGUES)[number];
 
   @ApiPropertyOptional({ enum: Theme, example: Theme.SOMBRE })
-  @IsOptional()
+  @Facultatif()
   @IsEnum(Theme)
   theme?: Theme;
 }

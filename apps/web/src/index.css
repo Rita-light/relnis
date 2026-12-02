@@ -67,6 +67,7 @@
 
 /* Mode clair — palette Atlantic Pulse */
 :root {
+  color-scheme: light; /* listes déroulantes, cases et barres de défilement du navigateur */
   --background: #f3f6fa; /* Brume */
   --foreground: #15364d; /* Nuit */
   --card: #ffffff;
@@ -116,6 +117,7 @@
 
 /* Mode sombre */
 .dark {
+  color-scheme: dark;
   --background: #0b1a26;
   --foreground: #e6eef5;
   --card: #12293a;

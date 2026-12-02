@@ -19,6 +19,16 @@ describe('appelerApi', () => {
     })
   })
 
+  it('garde les précisions de l’erreur (ex. l’élément archivé qui porte déjà ce nom)', async () => {
+    simulerApi({
+      'POST /emplacements': () => repondre(409, { code: 'NOM_DEJA_UTILISE', details: { id: 'em-1', archive: true } }),
+    })
+    await expect(appelerApi('/emplacements', { methode: 'POST', corps: {} })).rejects.toMatchObject({
+      code: 'NOM_DEJA_UTILISE',
+      details: { id: 'em-1', archive: true },
+    })
+  })
+
   it('sur 401, renouvelle la session puis réessaie ; un seul renouvellement pour plusieurs requêtes', async () => {
     let renouvelee = false
     const api = simulerApi({

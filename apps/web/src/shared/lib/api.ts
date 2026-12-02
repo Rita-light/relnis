@@ -3,17 +3,20 @@ export class ErreurApi extends Error {
   readonly statut: number
   readonly code: string
   readonly champs: Record<string, string[]>
+  /** Précisions de l'API (ex. NOM_DEJA_UTILISE : { id, archive } de l'élément qui porte déjà ce nom). */
+  readonly details: Record<string, unknown>
 
-  constructor(statut: number, code: string, champs: Record<string, string[]> = {}) {
+  constructor(statut: number, code: string, details: { champs?: Record<string, string[]> } = {}) {
     super(code)
     this.statut = statut
     this.code = code
-    this.champs = champs
+    this.champs = details.champs ?? {}
+    this.details = details
   }
 }
 
 interface OptionsAppel {
-  methode?: 'GET' | 'POST' | 'PATCH'
+  methode?: 'GET' | 'POST' | 'PATCH' | 'DELETE'
   corps?: unknown
   // Pour les routes d'authentification : un 401 y est une vraie réponse, pas une session expirée.
   sansRenouvellement?: boolean
@@ -27,7 +30,7 @@ async function erreurDepuis(reponse: Response): Promise<ErreurApi> {
   }
   // Sans code : réponse du proxy (Vite, Vercel) quand l'API ne répond pas.
   const codeParDefaut = [502, 503, 504].includes(reponse.status) ? 'SERVICE_INDISPONIBLE' : 'ERREUR_INTERNE'
-  return new ErreurApi(reponse.status, corps.code ?? codeParDefaut, corps.details?.champs)
+  return new ErreurApi(reponse.status, corps.code ?? codeParDefaut, corps.details)
 }
 
 const erreurReseau = () => new ErreurApi(0, 'ERREUR_RESEAU') // pas de réponse du tout

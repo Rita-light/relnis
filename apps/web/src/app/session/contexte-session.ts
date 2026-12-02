@@ -40,17 +40,20 @@ export function useSession(): Session {
   return session
 }
 
+/** Une action, ou plusieurs : il suffit alors d'en avoir une (ex. une section aux parties gérées par des rôles différents). */
+export type ActionsRequises = string | readonly string[]
+
 /**
  * Une fonction peut(action) pour la personne connectée (ex. peut('articles.gerer')).
  * Pour l'affichage seulement (cacher un bouton, un menu) : le serveur vérifie toujours.
  */
-export function usePermissions(): (action: string) => boolean {
+export function usePermissions(): (action: ActionsRequises) => boolean {
   const { etat } = useSession()
   const permises = etat.statut === 'connecte' ? etat.utilisateur.permissions : []
-  return (action) => permises.includes(action)
+  return (action) => (typeof action === 'string' ? [action] : action).some((a) => permises.includes(a))
 }
 
 /** La personne connectée peut-elle faire cette action ? (raccourci de usePermissions) */
-export function usePeut(action: string): boolean {
+export function usePeut(action: ActionsRequises): boolean {
   return usePermissions()(action)
 }

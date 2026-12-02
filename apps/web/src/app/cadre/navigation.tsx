@@ -1,19 +1,23 @@
-import { House, type LucideIcon } from 'lucide-react'
+import { House, Settings, type LucideIcon } from 'lucide-react'
 import { cn } from 'cn'
 import { useTranslation } from 'react-i18next'
 import { NavLink } from 'react-router'
-import { usePermissions } from '@/app/session/contexte-session'
+import { usePermissions, type ActionsRequises } from '@/app/session/contexte-session'
+import { ACTIONS_PARAMETRES } from '@/features/parametres/acces'
 
 interface Section {
   chemin: string
-  cle: 'accueil' // clé de cadre.menu.* (une par section)
+  cle: 'accueil' | 'parametres' // clé de cadre.menu.* (une par section)
   icone: LucideIcon
-  /** Action exigée pour voir la section ; absente : visible par tous. */
-  action?: string
+  /** Action exigée pour voir la section (ou l'une de plusieurs) ; absente : visible par tous. */
+  action?: ActionsRequises
 }
 
 // Une section s'ajoute quand son écran existe (Articles à l'étape 4, Mouvements à l'étape 5…).
-const SECTIONS: Section[] = [{ chemin: '/', cle: 'accueil', icone: House }]
+const SECTIONS: Section[] = [
+  { chemin: '/', cle: 'accueil', icone: House },
+  { chemin: '/parametres', cle: 'parametres', icone: Settings, action: ACTIONS_PARAMETRES },
+]
 
 /** Menu principal : seulement les sections permises au rôle (le serveur vérifie toujours). */
 export function Navigation({ onNaviguer }: { onNaviguer?: () => void }) {
@@ -26,7 +30,7 @@ export function Navigation({ onNaviguer }: { onNaviguer?: () => void }) {
         <NavLink
           key={chemin}
           to={chemin}
-          end
+          end={chemin === '/'} // une section reste active sur ses sous-pages (ex. /parametres/entreprise)
           onClick={onNaviguer}
           className={({ isActive }) =>
             cn(

@@ -3,7 +3,8 @@
     "langue": "Langue",
     "chargement": "Chargement…",
     "nouvelOnglet": "(s'ouvre dans un nouvel onglet)",
-    "retourConnexion": "Retour à la connexion"
+    "retourConnexion": "Retour à la connexion",
+    "reessayer": "Réessayer"
   },
   "champs": {
     "courriel": "Courriel",
@@ -82,7 +83,15 @@
     "ERREUR_INTERNE": "Une erreur inattendue est survenue. Réessayez.",
     "MOT_DE_PASSE_ACTUEL_INCORRECT": "Le mot de passe actuel est incorrect.",
     "MOT_DE_PASSE_IDENTIQUE": "Choisissez un mot de passe différent de l'actuel.",
-    "MOT_DE_PASSE_DEJA_CHANGE": "Votre mot de passe vient de changer ailleurs. Reconnectez-vous."
+    "MOT_DE_PASSE_DEJA_CHANGE": "Votre mot de passe vient de changer ailleurs. Reconnectez-vous.",
+    "PERMISSION_REFUSEE": "Votre rôle ne permet pas cette action.",
+    "INTROUVABLE": "Cet élément n'existe plus. Rechargez la page.",
+    "NOM_DEJA_UTILISE": "Ce nom est déjà utilisé.",
+    "ELEMENT_UTILISE": "Cet élément a déjà servi : il ne peut pas être supprimé. Archivez-le plutôt.",
+    "NIVEAUX_DEPASSES": "Deux niveaux au plus : une sous-catégorie ne peut pas avoir de sous-catégories.",
+    "PARENTE_INVALIDE": "Cette catégorie parente n'est pas valide.",
+    "PARENTE_ARCHIVEE": "Sa catégorie parente est archivée : restaurez-la d'abord.",
+    "SOUS_CATEGORIES_ACTIVES": "Archivez d'abord ses sous-catégories."
   },
   "authentification": {
     "panneau": {
@@ -161,7 +170,8 @@
       "titre": "Menu principal",
       "ouvrir": "Ouvrir le menu",
       "fermer": "Fermer le menu",
-      "accueil": "Accueil"
+      "accueil": "Accueil",
+      "parametres": "Paramètres"
     },
     "profil": {
       "ouvrir": "Compte de {{nom}}",
@@ -203,6 +213,166 @@
       "changer": "Changer le mot de passe",
       "reussi": "Mot de passe changé.",
       "reussiAvecSessions": "Mot de passe changé. Vos autres sessions ouvertes ({{nombre}}) ont été fermées : il faudra vous y reconnecter."
+    }
+  },
+  "nonEnregistre": {
+    "titre": "Modifications non enregistrées",
+    "texte": "Si vous quittez maintenant, vos modifications seront perdues.",
+    "rester": "Continuer la saisie",
+    "quitter": "Quitter sans enregistrer"
+  },
+  "parametres": {
+    "titre": "Paramètres",
+    "sousMenu": "Parties des paramètres",
+    "lectureSeule": "Vous pouvez consulter cette partie ; seul un administrateur peut la modifier.",
+    "onglets": {
+      "entreprise": "Entreprise",
+      "emplacements": "Emplacements",
+      "categories": "Catégories",
+      "unites": "Unités",
+      "motifs": "Motifs"
+    },
+    "listes": {
+      "nom": "Nom",
+      "actions": "Actions",
+      "afficherArchives": "Afficher les éléments archivés ({{nombre}})",
+      "modifier": "Modifier",
+      "modifierNom": "Modifier « {{nom}} »",
+      "fermer": "Fermer le panneau",
+      "enregistrer": "Enregistrer",
+      "annuler": "Annuler",
+      "archiver": "Archiver",
+      "restaurer": "Restaurer",
+      "supprimer": "Supprimer",
+      "archivageAide": "Un élément archivé n'est plus proposé dans les formulaires, mais son historique est gardé. Seul un élément qui n'a jamais servi peut être supprimé.",
+      "enregistrerDabord": "Enregistrez ou annulez d'abord vos modifications.",
+      "confirmerSuppression": "Supprimer « {{nom}} » définitivement ?",
+      "ouiSupprimer": "Oui, supprimer",
+      "garder": "Non, garder",
+      "nomArchive": "Ce nom appartient à un élément archivé.",
+      "restaurerDoublon": "Restaurer « {{nom}} »",
+      "ajoute": "Élément ajouté : « {{nom}} ».",
+      "enregistre": "Élément enregistré : « {{nom}} ».",
+      "archive": "Élément archivé : « {{nom}} ».",
+      "restaure": "Élément restauré : « {{nom}} ».",
+      "supprime": "Élément supprimé : « {{nom}} »."
+    },
+    "emplacements": {
+      "titre": "Emplacements",
+      "description": "Les lieux où se trouve votre stock : entrepôts, magasins, véhicules, chantiers.",
+      "ajouter": "Ajouter un emplacement",
+      "nouveau": "Nouvel emplacement",
+      "modifier": "Modifier l'emplacement",
+      "vide": "Aucun emplacement à afficher.",
+      "archive": "Archivé",
+      "type": "Type",
+      "types": {
+        "ENTREPOT": "Entrepôt",
+        "MAGASIN": "Magasin",
+        "VEHICULE": "Véhicule",
+        "CHANTIER": "Chantier"
+      },
+      "adresse": "Adresse",
+      "adresseFacultative": "Adresse (facultative)"
+    },
+    "categories": {
+      "titre": "Catégories",
+      "description": "Pour classer vos articles, sur deux niveaux (ex. Plomberie, puis Raccords).",
+      "ajouter": "Ajouter une catégorie",
+      "nouveau": "Nouvelle catégorie",
+      "modifier": "Modifier la catégorie",
+      "vide": "Aucune catégorie à afficher.",
+      "archive": "Archivée",
+      "parente": "Catégorie parente",
+      "aucune": "Aucune (catégorie principale)",
+      "parenteAide": "Deux niveaux au plus : une catégorie principale, puis ses sous-catégories."
+    },
+    "unites": {
+      "titre": "Unités",
+      "description": "Les unités dans lesquelles vous comptez vos articles (ex. pièce, boîte, mètre).",
+      "ajouter": "Ajouter une unité",
+      "nouveau": "Nouvelle unité",
+      "modifier": "Modifier l'unité",
+      "vide": "Aucune unité à afficher.",
+      "archive": "Archivée",
+      "symbole": "Symbole",
+      "symboleAide": "Abréviation affichée après les quantités (ex. « bte » pour boîte)."
+    },
+    "motifs": {
+      "titre": "Motifs",
+      "description": "Les raisons proposées lors d'un mouvement de stock (ex. achat, vente, perte).",
+      "ajouter": "Ajouter un motif",
+      "nouveau": "Nouveau motif",
+      "modifier": "Modifier le motif",
+      "vide": "Aucun motif à afficher.",
+      "archive": "Archivé",
+      "type": "Pour les mouvements",
+      "types": {
+        "ENTREE": "Entrée",
+        "SORTIE": "Sortie",
+        "AJUSTEMENT": "Ajustement"
+      }
+    },
+    "entreprise": {
+      "identite": "Identité",
+      "adresse": "Adresse (facultative)",
+      "regionLangue": "Région et langue",
+      "region": "Province ou territoire",
+      "regionAide": "Elle servira au calcul des taxes.",
+      "fuseauHoraire": "Fuseau horaire",
+      "fuseauAide": "Pour les dates et heures des mouvements et des rapports.",
+      "langue": "Langue par défaut",
+      "langueAide": "Proposée aux personnes que vous inviterez.",
+      "devise": "Devise",
+      "stockCouts": "Stock et coûts",
+      "methode": "Méthode de calcul des coûts",
+      "methodes": {
+        "COUT_MOYEN": "Coût moyen",
+        "PEPS": "Premier entré, premier sorti (PEPS)"
+      },
+      "methodeAide": "Coût moyen : chaque article a le coût moyen de ses achats. PEPS : les achats les plus anciens sortent en premier.",
+      "seuil": "Seuil d'approbation",
+      "seuilAide": "En {{devise}}. Au-delà de ce montant, un mouvement fait par un employé attend l'approbation d'un gestionnaire.",
+      "seuilInvalide": "Entrez un montant de 0 ou plus, avec au plus 2 décimales (ex. 250 ou 250,50).",
+      "stockNegatif": "Permettre le stock négatif",
+      "stockNegatifAide": "Une sortie pourra dépasser la quantité en stock. Déconseillé : les quantités et les coûts deviennent moins fiables.",
+      "exercice": "Exercice financier",
+      "finExercice": "Fin de l'exercice",
+      "mois": "Mois",
+      "jour": "Jour",
+      "exerciceAide": "Dernier jour de votre année financière (souvent le 31 décembre).",
+      "enregistrer": "Enregistrer les paramètres",
+      "enregistre": "Les paramètres sont enregistrés."
+    },
+    "regions": {
+      "AB": "Alberta",
+      "BC": "Colombie-Britannique",
+      "MB": "Manitoba",
+      "NB": "Nouveau-Brunswick",
+      "NL": "Terre-Neuve-et-Labrador",
+      "NS": "Nouvelle-Écosse",
+      "NT": "Territoires du Nord-Ouest",
+      "NU": "Nunavut",
+      "ON": "Ontario",
+      "PE": "Île-du-Prince-Édouard",
+      "QC": "Québec",
+      "SK": "Saskatchewan",
+      "YT": "Yukon"
+    },
+    "fuseaux": {
+      "America/St_Johns": "Terre-Neuve",
+      "America/Halifax": "Atlantique",
+      "America/Toronto": "Est (Québec, Ontario)",
+      "America/Winnipeg": "Centre (Manitoba)",
+      "America/Regina": "Saskatchewan (sans heure d'été)",
+      "America/Edmonton": "Rocheuses (Alberta)",
+      "America/Vancouver": "Pacifique (Colombie-Britannique)",
+      "America/Whitehorse": "Yukon"
+    },
+    "devises": {
+      "CAD": "Dollar canadien (CAD)",
+      "USD": "Dollar américain (USD)",
+      "EUR": "Euro (EUR)"
     }
   },
   "introuvable": {
