@@ -102,6 +102,17 @@ describe('peut', () => {
     expect(peut(Role.ADMINISTRATEUR, 'permissions.gerer', ecarts)).toBe(true);
   });
 
+  it.each([Role.EMPLOYE, Role.GESTIONNAIRE, Role.COMPTABLE])(
+    'aucun écart ne donne à %s la gestion de l’équipe ou des droits (administrateur seulement)',
+    (role) => {
+      const ecarts = (['utilisateurs.gerer', 'permissions.gerer'] as const).map(
+        (action) => ({ role, action, autorise: true }),
+      );
+      expect(peut(role, 'utilisateurs.gerer', ecarts)).toBe(false);
+      expect(peut(role, 'permissions.gerer', ecarts)).toBe(false);
+    },
+  );
+
   it('refuse une action inconnue, même avec un écart (fermé par défaut)', () => {
     const ecarts = [
       { role: Role.ADMINISTRATEUR, action: 'action.retiree', autorise: true },

@@ -33,11 +33,10 @@ import {
 } from './solidite-mot-de-passe.js';
 import {
   ChargeJetonAcces,
-  cleSessionRevoquee,
   DELAI_GRACE_RENOUVELLEMENT_MS,
   DUREE_ABSOLUE_MS,
-  DUREE_ACCES_SECONDES,
   DUREE_INACTIVITE_MS,
+  revoquerSessions,
   type UtilisateurConnecte,
 } from './session.js';
 
@@ -342,13 +341,8 @@ export class AuthService {
   }
 
   /** Révoque dans Redis (refus immédiat par le garde). Toujours AVANT de fermer en base. */
-  private async revoquerSessions(sessionIds: string[]) {
-    if (sessionIds.length === 0) return;
-    const lot = this.redis.multi();
-    for (const id of sessionIds) {
-      lot.set(cleSessionRevoquee(id), '1', 'PX', DUREE_ACCES_SECONDES * 1000);
-    }
-    await executerLot(lot);
+  private revoquerSessions(sessionIds: string[]) {
+    return revoquerSessions(this.redis, sessionIds);
   }
 
   /**

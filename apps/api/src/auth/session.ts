@@ -1,5 +1,7 @@
 import type { Response } from 'express';
 import type { Role } from '../generated/prisma/client.js';
+import { executerLot } from '../redis/executer-lot.js';
+import type { RedisService } from '../redis/redis.service.js';
 
 // Durées de la conception (API, décision 3) : un seul endroit pour les changer.
 export const DUREE_ACCES_SECONDES = 15 * 60; // jeton d'accès : 15 min
@@ -15,6 +17,23 @@ export const COOKIE_RENOUVELLEMENT = 'relnis_renouvellement';
 // Session fermée : clé Redis gardée 15 min, la durée de vie d'un jeton d'accès.
 export const cleSessionRevoquee = (sessionId: string) =>
   `session:revoquee:${sessionId}`;
+
+/**
+ * Révoque des sessions dans Redis : le garde refuse aussitôt leurs jetons d'accès. À appeler DANS la
+ * transaction qui les ferme en base, avant sa fin : si Redis échoue, la transaction est annulée.
+ * Échec (Redis en panne) : 503.
+ */
+export async function revoquerSessions(
+  redis: RedisService,
+  sessionIds: string[],
+) {
+  if (sessionIds.length === 0) return;
+  const lot = redis.multi();
+  for (const id of sessionIds) {
+    lot.set(cleSessionRevoquee(id), '1', 'PX', DUREE_ACCES_SECONDES * 1000);
+  }
+  await executerLot(lot);
+}
 
 /** Ce que contient le jeton d'accès (JWT signé par l'API). */
 export interface ChargeJetonAcces {

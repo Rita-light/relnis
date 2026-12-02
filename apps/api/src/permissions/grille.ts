@@ -60,9 +60,18 @@ export const ACTIONS = {
 
 export type Action = keyof typeof ACTIONS;
 
+// Gérer l'équipe et les droits : l'administrateur seulement, toujours. Sinon un autre rôle à qui un
+// écart l'accorderait pourrait inviter ou promouvoir un administrateur (élévation de privilèges).
+const RESERVE_ADMINISTRATEUR = {
+  'utilisateurs.gerer': false,
+  'permissions.gerer': false,
+} as const;
+
 /** Verrous : aucun écart ne peut les changer. */
 const VERROUS: Partial<Record<Role, Partial<Record<Action, boolean>>>> = {
-  [E]: { 'mouvements.approuver': false },
+  [E]: { 'mouvements.approuver': false, ...RESERVE_ADMINISTRATEUR },
+  [G]: RESERVE_ADMINISTRATEUR,
+  [Role.COMPTABLE]: RESERVE_ADMINISTRATEUR,
   // Sinon un admin pourrait se retirer ces droits, et personne ne pourrait les lui rendre.
   [A]: { 'utilisateurs.gerer': true, 'permissions.gerer': true },
 };
