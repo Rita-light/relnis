@@ -34,6 +34,10 @@ export const ACTIONS_JOURNAL = [
   'motif.cree',
   'motif.modifie',
   'motif.supprime',
+  // Articles (modifie : codes-barres, unités secondaires, archiver et restaurer compris)
+  'article.cree',
+  'article.modifie',
+  'article.supprime',
 ] as const;
 
 export type ActionJournal = (typeof ACTIONS_JOURNAL)[number];

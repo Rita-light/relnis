@@ -26,7 +26,7 @@ Savoir ce qu'on a en stock, où, et quand recommander, avec une trace de chaque 
 
 - Isolation stricte entre entreprises (API + sécurité au niveau des lignes de PostgreSQL).
 - Le stock n'est jamais saisi à la main : il est la somme des mouvements, qui ne se modifient jamais.
-- Rien ne se supprime, on archive (seule exception : un élément de liste de base jamais utilisé) ; journal d'audit en ajout seulement.
+- Rien ne se supprime, on archive (seule exception : un élément de liste de base ou un article jamais utilisé) ; journal d'audit en ajout seulement.
 - Français par défaut, anglais disponible ; données réelles hébergées au Canada.
 
 ## Technologies
