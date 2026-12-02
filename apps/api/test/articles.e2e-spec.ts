@@ -33,13 +33,15 @@ interface Fiche {
 describe('Articles, API (e2e)', () => {
   let app: INestApplication<App>;
   let proprietaire: PrismaClient; // prépare et nettoie (échappe au RLS en local et en CI)
-  const entreprises = { a: '', b: '' };
+  // A : la plupart des tests ; B : une autre entreprise ; C : la liste, avec des articles connus.
+  const entreprises = { a: '', b: '', c: '' };
   const acces = {
     adminA: '',
     gestionnaireA: '',
     employeA: '',
     comptableA: '',
     adminB: '',
+    employeC: '',
   };
   // Listes de base préparées dans A (et une unité, une catégorie dans B).
   const unites = {
@@ -125,7 +127,7 @@ describe('Articles, API (e2e)', () => {
         sid: randomUUID(),
       });
     };
-    for (const lettre of ['a', 'b'] as const) {
+    for (const lettre of ['a', 'b', 'c'] as const) {
       entreprises[lettre] = (
         await proprietaire.entreprise.create({
           data: { nom: `Articles ${lettre.toUpperCase()}` },
@@ -137,6 +139,7 @@ describe('Articles, API (e2e)', () => {
     acces.employeA = await personne(entreprises.a, 'EMPLOYE');
     acces.comptableA = await personne(entreprises.a, 'COMPTABLE');
     acces.adminB = await personne(entreprises.b, 'ADMINISTRATEUR');
+    acces.employeC = await personne(entreprises.c, 'EMPLOYE');
 
     const unite = (entrepriseId: string, nom: string, archive = false) =>
       proprietaire.unite.create({
@@ -160,22 +163,26 @@ describe('Articles, API (e2e)', () => {
   });
 
   afterAll(async () => {
-    const lesDeux = { entrepriseId: { in: [entreprises.a, entreprises.b] } };
+    const toutes = { entrepriseId: { in: Object.values(entreprises) } };
     // Le journal refuse toute suppression : un superutilisateur (local, CI) suspend ses triggers
     // le temps d'une transaction. Aucun rôle de l'API ne le peut.
     await proprietaire.$transaction(async (tx) => {
       await tx.$executeRaw`SET LOCAL session_replication_role = replica`;
-      await tx.journalAudit.deleteMany({ where: lesDeux });
+      await tx.journalAudit.deleteMany({ where: toutes });
     });
     // Codes-barres et unités secondaires d'abord : ils retiennent leur article (clé RESTRICT).
-    await proprietaire.codeBarres.deleteMany({ where: lesDeux });
-    await proprietaire.conversionArticle.deleteMany({ where: lesDeux });
-    await proprietaire.article.deleteMany({ where: lesDeux });
-    await proprietaire.categorie.deleteMany({ where: lesDeux });
-    await proprietaire.unite.deleteMany({ where: lesDeux });
-    await proprietaire.utilisateur.deleteMany({ where: lesDeux });
+    await proprietaire.codeBarres.deleteMany({ where: toutes });
+    await proprietaire.conversionArticle.deleteMany({ where: toutes });
+    await proprietaire.article.deleteMany({ where: toutes });
+    // Sous-catégories d'abord : elles retiennent leur parente (clé RESTRICT).
+    await proprietaire.categorie.deleteMany({
+      where: { ...toutes, parentId: { not: null } },
+    });
+    await proprietaire.categorie.deleteMany({ where: toutes });
+    await proprietaire.unite.deleteMany({ where: toutes });
+    await proprietaire.utilisateur.deleteMany({ where: toutes });
     await proprietaire.entreprise.deleteMany({
-      where: { id: { in: [entreprises.a, entreprises.b] } },
+      where: { id: { in: Object.values(entreprises) } },
     });
     await proprietaire.$disconnect();
     await app.close();
@@ -550,5 +557,226 @@ describe('Articles, API (e2e)', () => {
     expect(statuts.toSorted((a, b) => a - b)).toEqual([
       201, 409, 409, 409, 409,
     ]);
+  });
+
+  describe('GET /articles (liste)', () => {
+    interface Page {
+      articles: { id: string; sku: string; nom: string; archive: boolean }[];
+      total: number;
+      page: number;
+      parPage: number;
+    }
+    // Les 29 articles actifs de C, dans l'ordre attendu : accents à la canadienne, nombres compris.
+    const ORDRE_FRANCAIS = [
+      'cote',
+      'côte',
+      'coté',
+      'côté',
+      'eau',
+      'Écrou',
+      ...Array.from({ length: 20 }, (_, i) => `Vis ${i + 1}`),
+      'Zinc',
+      'Zone 2',
+      'Zone 10',
+    ];
+    // SKU mélangés (7 et 29 sont premiers entre eux) : ni l'ordre des noms, ni celui de création.
+    const skuDe = (nom: string) =>
+      `C-${((ORDRE_FRANCAIS.indexOf(nom) * 7) % 29) + 1}`;
+    const SKU_EN_ORDRE = Array.from({ length: 29 }, (_, i) => `C-${i + 1}`);
+    const categories = { principale: '', sous: '', autre: '' };
+    const idsC = new Map<string, string>(); // nom → id
+    let piece = '';
+
+    const lister = async (parametres = '', jeton = acces.employeC) =>
+      (await appeler('get', `articles${parametres}`, jeton).expect(200))
+        .body as Page;
+    const noms = (page: Page) => page.articles.map((a) => a.nom);
+
+    beforeAll(async () => {
+      const c = entreprises.c;
+      piece = (
+        await proprietaire.unite.create({
+          data: { entrepriseId: c, nom: 'Pièce', symbole: 'pc' },
+        })
+      ).id;
+      const categorie = async (nom: string, parentId?: string) =>
+        (
+          await proprietaire.categorie.create({
+            data: { entrepriseId: c, nom, parentId },
+          })
+        ).id;
+      categories.principale = await categorie('Plomberie');
+      categories.sous = await categorie('Raccords', categories.principale);
+      categories.autre = await categorie('Électricité');
+      const details: Record<string, object> = {
+        Écrou: { categorieId: categories.sous, prixVente: '1.5' },
+        Zinc: { categorieId: categories.principale },
+        eau: { categorieId: categories.autre },
+      };
+      // Créés à l'envers de l'ordre attendu : seul le tri de la base les range.
+      for (const nom of ORDRE_FRANCAIS.toReversed()) {
+        const { id } = await proprietaire.article.create({
+          data: {
+            entrepriseId: c,
+            sku: skuDe(nom),
+            nom,
+            uniteBaseId: piece,
+            ...details[nom],
+          },
+        });
+        idsC.set(nom, id);
+      }
+      await proprietaire.codeBarres.create({
+        data: {
+          entrepriseId: c,
+          articleId: idsC.get('Écrou')!,
+          code: 'EAN-0042',
+        },
+      });
+      await proprietaire.article.create({
+        data: {
+          entrepriseId: c,
+          sku: 'C-ARCHIVE',
+          nom: 'Ancien 50%',
+          uniteBaseId: piece,
+          archive: true,
+        },
+      });
+    });
+
+    it('trie par nom dans l’ordre français, 25 par page par défaut, avec le total', async () => {
+      const page1 = await lister();
+      const page2 = await lister('?page=2');
+
+      expect(page1).toMatchObject({ total: 29, page: 1, parPage: 25 });
+      expect(page1.articles).toHaveLength(25);
+      expect([...noms(page1), ...noms(page2)]).toEqual(ORDRE_FRANCAIS);
+      expect((await lister('?page=3')).articles).toEqual([]);
+    });
+
+    it('trie par SKU (nombres compris), dans les deux sens', async () => {
+      const skus = (page: Page) => page.articles.map((a) => a.sku);
+      // « C-2 » avant « C-10 » (un tri caractère par caractère mettrait C-10 avant C-2).
+      expect(skus(await lister('?tri=sku&parPage=50'))).toEqual(SKU_EN_ORDRE);
+      expect(skus(await lister('?tri=sku&ordre=desc&parPage=50'))).toEqual(
+        SKU_EN_ORDRE.toReversed(),
+      );
+      expect(noms(await lister('?ordre=desc&parPage=50'))).toEqual(
+        ORDRE_FRANCAIS.toReversed(),
+      );
+    });
+
+    it('cherche dans le nom, le SKU et les codes-barres, sans tenir compte des majuscules ni des accents', async () => {
+      const chercher = async (texte: string) =>
+        noms(
+          await lister(`?parPage=50&recherche=${encodeURIComponent(texte)}`),
+        );
+
+      expect(await chercher('ECROU')).toEqual(['Écrou']);
+      expect(await chercher('cote')).toEqual(['cote', 'côte', 'coté', 'côté']);
+      expect(await chercher(' zone ')).toEqual(['Zone 2', 'Zone 10']);
+      expect(await chercher('ean-0042')).toEqual(['Écrou']);
+      expect(await chercher('c-2')).toEqual(
+        ORDRE_FRANCAIS.filter((nom) => skuDe(nom).startsWith('C-2')),
+      );
+    });
+
+    it('% et _ sont cherchés tels quels, pas comme jokers', async () => {
+      expect((await lister('?recherche=%25')).total).toBe(0);
+      expect((await lister('?recherche=_')).total).toBe(0);
+      expect(noms(await lister('?recherche=50%25&archives=true'))).toEqual([
+        'Ancien 50%',
+      ]);
+    });
+
+    it('filtre par catégorie : une principale inclut ses sous-catégories', async () => {
+      const filtrer = async (id: string) =>
+        noms(await lister(`?categorieId=${id}`));
+
+      expect(await filtrer(categories.principale)).toEqual(['Écrou', 'Zinc']);
+      expect(await filtrer(categories.sous)).toEqual(['Écrou']);
+      expect(await filtrer(categories.autre)).toEqual(['eau']);
+    });
+
+    it('les archivés seulement sur demande', async () => {
+      const tous = await lister('?archives=true&parPage=50');
+
+      expect(tous.total).toBe(30);
+      expect(tous.articles).toContainEqual(
+        expect.objectContaining({ nom: 'Ancien 50%', archive: true }),
+      );
+      expect(noms(await lister('?archives=false&parPage=50'))).toEqual(
+        ORDRE_FRANCAIS,
+      );
+    });
+
+    it('une ligne : catégorie, unité de base, prix de vente en texte', async () => {
+      const page = await lister('?recherche=ecrou');
+
+      expect(page.articles).toEqual([
+        {
+          id: idsC.get('Écrou'),
+          sku: skuDe('Écrou'),
+          nom: 'Écrou',
+          categorie: { id: categories.sous, nom: 'Raccords' },
+          uniteBase: { id: piece, nom: 'Pièce', symbole: 'pc' },
+          prixVente: '1.50',
+          archive: false,
+        },
+      ]);
+    });
+
+    it.each([
+      ['parPage=30', 'parPage'],
+      ['page=0', 'page'],
+      ['page=abc', 'page'],
+      ['tri=prix', 'tri'],
+      ['ordre=haut', 'ordre'],
+      ['categorieId=pas-un-uuid', 'categorieId'],
+      ['archives=oui', 'archives'],
+      [`recherche=${'a'.repeat(101)}`, 'recherche'],
+      ['inconnu=1', 'inconnu'],
+    ])('refuse %s (400)', async (parametre, champ) => {
+      const res = await appeler(
+        'get',
+        `articles?${parametre}`,
+        acces.employeC,
+      ).expect(400);
+      expect(Object.keys(res.body.details.champs)).toEqual([champ]);
+    });
+
+    it('lue par qui voit le stock ; chaque entreprise ne voit que ses articles', async () => {
+      for (const jeton of [acces.employeA, acces.comptableA]) {
+        await lister('', jeton);
+      }
+      await request(app.getHttpServer()).get('/api/v1/articles').expect(401);
+
+      const deC = new Set(idsC.values());
+      const vusParB = await lister('?archives=true&parPage=100', acces.adminB);
+      expect(vusParB.articles.some((a) => deC.has(a.id))).toBe(false);
+      const vusParC = await lister('?archives=true&parPage=100');
+      expect(
+        vusParC.articles.filter((a) => !deC.has(a.id)).map((a) => a.nom),
+      ).toEqual(['Ancien 50%']);
+    });
+
+    it('même nom : le SKU départage, d’une page à l’autre rien ne manque ni ne se répète', async () => {
+      // Dans B, pour ne pas toucher aux articles connus de C. Créés à l'envers : D-26 d'abord.
+      const skus = Array.from({ length: 26 }, (_, i) => `D-${i + 1}`);
+      await proprietaire.article.createMany({
+        data: skus.toReversed().map((sku) => ({
+          entrepriseId: entreprises.b,
+          sku,
+          nom: 'Doublon',
+          uniteBaseId: ids.uniteB,
+        })),
+      });
+
+      const page = async (numero: number) =>
+        (
+          await lister(`?recherche=doublon&page=${numero}`, acces.adminB)
+        ).articles.map((a) => a.sku);
+      expect([...(await page(1)), ...(await page(2))]).toEqual(skus);
+    });
   });
 });
