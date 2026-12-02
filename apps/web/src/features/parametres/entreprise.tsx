@@ -14,6 +14,7 @@ import { SelectNatif } from '@/shared/components/select-natif'
 import { appelerApi } from '@/shared/lib/api'
 import { REFLET, VERRE } from '@/shared/lib/effets'
 import { useLecture } from '@/shared/lib/lecture'
+import { FORMAT_MONTANT, nombreAffiche, nombreSaisi } from '@/shared/lib/montants'
 import { useQuitterSansEnregistrer } from '@/shared/lib/quitter-sans-enregistrer'
 import { Button } from '@/shared/ui/button'
 import { Checkbox } from '@/shared/ui/checkbox'
@@ -21,12 +22,9 @@ import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel, FieldLeg
 import { Input } from '@/shared/ui/input'
 import {
   DEVISES,
-  FORMAT_MONTANT,
   FUSEAUX_HORAIRES,
   joursDuMois,
   METHODES,
-  montantAffiche,
-  montantSaisi,
   nomsDesMois,
   REGIONS,
   type ParametresEntreprise,
@@ -45,7 +43,7 @@ const valeursDe = (p: ParametresEntreprise, langue: string): Valeurs => ({
   fuseauHoraire: p.fuseauHoraire,
   devise: p.devise,
   methodeValorisation: p.methodeValorisation,
-  seuilApprobation: montantAffiche(p.seuilApprobation, langue),
+  seuilApprobation: nombreAffiche(p.seuilApprobation, langue),
   stockNegatifAutorise: p.stockNegatifAutorise,
   finExerciceMois: p.finExerciceMois,
   finExerciceJour: p.finExerciceJour,
@@ -105,7 +103,7 @@ function FormulaireEntreprise({ parametres }: { parametres: ParametresEntreprise
         corps: {
           ...valeurs,
           adresse: valeurs.adresse || null,
-          seuilApprobation: montantSaisi(valeurs.seuilApprobation),
+          seuilApprobation: nombreSaisi(valeurs.seuilApprobation),
         },
       })
       reset(valeursDe(recus, langueInterface)) // valeurs mises en forme par l'API (ex. « 250,50 »)
@@ -235,7 +233,7 @@ function FormulaireEntreprise({ parametres }: { parametres: ParametresEntreprise
                     aria-describedby="aide-seuil"
                     {...register('seuilApprobation', {
                       required: true,
-                      validate: (saisie) => FORMAT_MONTANT.test(montantSaisi(saisie)),
+                      validate: (saisie) => FORMAT_MONTANT.test(nombreSaisi(saisie)),
                     })}
                   />
                   <span

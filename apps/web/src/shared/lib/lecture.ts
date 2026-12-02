@@ -6,9 +6,8 @@ export type Lecture<T> =
   { statut: 'chargement' } | { statut: 'erreur'; erreur: unknown } | { statut: 'pret'; donnees: T; chemin: string }
 
 /**
- * Lit une route de l'API à l'ouverture de l'écran. relire() la relit (ex. après une modification) :
- * les données d'avant restent affichées en attendant. Le chemin change (ex. une recherche) : même chose,
- * et perime vaut true jusqu'à la nouvelle réponse. Une réponse arrivée en retard est ignorée.
+ * Lit une route de l'API ; relire() ou un nouveau chemin gardent l'ancienne réponse affichée en attendant
+ * (perime vaut alors true). Une réponse arrivée en retard est ignorée.
  */
 export function useLecture<T>(chemin: string) {
   const [lecture, setLecture] = useState<Lecture<T>>({ statut: 'chargement' })

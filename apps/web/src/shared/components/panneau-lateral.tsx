@@ -6,8 +6,19 @@ import { VERRE_MENU } from '@/shared/lib/effets'
 import type { Panneau } from '@/shared/lib/panneau'
 import { Sheet, SheetContent } from '@/shared/ui/sheet'
 
-/** Le panneau en verre, à droite (presque toute la largeur sur téléphone), avec sa confirmation. */
-export function PanneauLateral<T>({ panneau, children }: { panneau: Panneau<T>; children: ReactNode }) {
+/**
+ * Le panneau en verre, à droite (toute la largeur sur téléphone), avec sa confirmation.
+ * large : long formulaire, qui gère lui-même son défilement et sa barre du bas (sans marge ici).
+ */
+export function PanneauLateral<T>({
+  panneau,
+  large = false,
+  children,
+}: {
+  panneau: Panneau<T>
+  large?: boolean
+  children: ReactNode
+}) {
   const { t } = useTranslation()
 
   return (
@@ -24,7 +35,8 @@ export function PanneauLateral<T>({ panneau, children }: { panneau: Panneau<T>; 
         libelleFermer={t('commun.fermerPanneau')}
         className={cn(
           VERRE_MENU,
-          'w-full gap-5 overflow-y-auto border-l border-border/60 p-6 text-popover-foreground sm:max-w-md',
+          'w-full border-l border-border/60 text-popover-foreground',
+          large ? 'overflow-hidden sm:max-w-xl' : 'gap-5 overflow-y-auto p-6 sm:max-w-md',
         )}
       >
         {children}
