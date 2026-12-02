@@ -698,6 +698,22 @@ describe('Articles, API (e2e)', () => {
       expect(await filtrer(categories.autre)).toEqual(['eau']);
     });
 
+    it('filtre les articles sans catégorie ; jamais avec une catégorie choisie (400)', async () => {
+      const classes = ['Écrou', 'Zinc', 'eau'];
+
+      expect(noms(await lister('?sansCategorie=true&parPage=50'))).toEqual(
+        ORDRE_FRANCAIS.filter((nom) => !classes.includes(nom)),
+      );
+      const res = await appeler(
+        'get',
+        `articles?sansCategorie=true&categorieId=${categories.autre}`,
+        acces.employeC,
+      ).expect(400);
+      expect(res.body.details.champs).toEqual({
+        sansCategorie: ['sansCategorieId'],
+      });
+    });
+
     it('les archivés seulement sur demande', async () => {
       const tous = await lister('?archives=true&parPage=50');
 
@@ -734,6 +750,7 @@ describe('Articles, API (e2e)', () => {
       ['ordre=haut', 'ordre'],
       ['categorieId=pas-un-uuid', 'categorieId'],
       ['archives=oui', 'archives'],
+      ['sansCategorie=1', 'sansCategorie'],
       [`recherche=${'a'.repeat(101)}`, 'recherche'],
       ['inconnu=1', 'inconnu'],
     ])('refuse %s (400)', async (parametre, champ) => {

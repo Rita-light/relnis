@@ -10,12 +10,28 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateBy,
+  type ValidationArguments,
 } from 'class-validator';
 import { booleenDeRequete, texteOuNull } from '../../commun/transformations.js';
 
 export const PAR_PAGE = [25, 50, 100] as const;
 export const TRIS = ['nom', 'sku'] as const;
 export const ORDRES = ['asc', 'desc'] as const;
+
+/** « Sans catégorie » et une catégorie choisie se contredisent : refusé plutôt que deviné. */
+const SansCategorieId = () =>
+  ValidateBy({
+    name: 'sansCategorieId',
+    validator: {
+      validate: (sans: unknown, args?: ValidationArguments) =>
+        !(
+          sans === true &&
+          (args?.object as ListerArticlesDto | undefined)?.categorieId !==
+            undefined
+        ),
+    },
+  });
 
 /** Paramètres de GET /articles (dans l'adresse) ; un paramètre absent prend sa valeur par défaut. */
 export class ListerArticlesDto {
@@ -61,6 +77,17 @@ export class ListerArticlesDto {
   @IsOptional()
   @IsUUID()
   categorieId?: string;
+
+  @ApiPropertyOptional({
+    default: false,
+    description:
+      'true : seulement les articles sans catégorie (jamais avec categorieId)',
+  })
+  @IsOptional()
+  @Transform(booleenDeRequete)
+  @IsBoolean()
+  @SansCategorieId()
+  sansCategorie: boolean = false;
 
   @ApiPropertyOptional({
     default: false,

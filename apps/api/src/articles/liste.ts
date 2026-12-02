@@ -49,6 +49,9 @@ export const chercherArticles = async (
       WHERE id = ${filtres.categorieId}::uuid OR categorie_parent_id = ${filtres.categorieId}::uuid
     )`);
   }
+  if (filtres.sansCategorie) {
+    conditions.push(Prisma.sql`a.categorie_id IS NULL`);
+  }
   const where =
     conditions.length > 0
       ? Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}`
