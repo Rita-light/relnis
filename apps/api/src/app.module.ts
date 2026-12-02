@@ -11,6 +11,7 @@ import { PermissionsModule } from './permissions/permissions.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { ReferentielsModule } from './referentiels/referentiels.module.js';
+import { UtilisateursModule } from './utilisateurs/utilisateurs.module.js';
 import { RedisService } from './redis/redis.service.js';
 import { StockageLimitesRedis } from './redis/stockage-limites-redis.js';
 import { SanteModule } from './sante/sante.module.js';
@@ -26,7 +27,18 @@ import { SanteModule } from './sante/sante.module.js';
       useFactory: (config: ConfigService) => ({
         transport: new SmtpTransport({
           url: config.getOrThrow<string>('SMTP_URL'),
+          // Écrits ici pour ne jamais changer en silence. Plus courts que ceux par défaut (jusqu'à 5 min) :
+          // l'administrateur qui invite attend la réponse ; un serveur bloqué doit échouer vite.
+          timeouts: {
+            connect: '10s',
+            greeting: '10s',
+            command: '20s',
+            data: '30s',
+          },
         }),
+        // Une erreur passagère (réseau, serveur occupé) est réessayée : 3 essais, pause de 1 s puis 2 s.
+        // Une erreur définitive (adresse refusée) échoue tout de suite.
+        retry: { attempts: 3 },
         from: config.getOrThrow<string>('COURRIEL_EXPEDITEUR'),
         // Modèles de ./courriels/modeles, enveloppés dans layout.html. Relus à chaque envoi hors production.
         templates: new FileTemplateEngine({
@@ -58,6 +70,7 @@ import { SanteModule } from './sante/sante.module.js';
     AuthModule, // inscription, vérification du courriel, connexion
     EntrepriseModule, // GET et PATCH /api/v1/entreprise
     ReferentielsModule, // /api/v1/emplacements, categories, unites, motifs
+    UtilisateursModule, // GET /api/v1/utilisateurs, PATCH /api/v1/utilisateurs/:id
   ],
   providers: [
     // Limite de débit appliquée à toutes les routes.

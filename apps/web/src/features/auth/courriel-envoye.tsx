@@ -4,11 +4,12 @@ import { useForm } from 'react-hook-form'
 import { Trans, useTranslation } from 'react-i18next'
 import { Link, useLocation } from 'react-router'
 import { ErreurChamp, ErreurFormulaire, SuccesFormulaire } from '@/shared/components/messages-formulaire'
+import { appelerApi } from '@/shared/lib/api'
+import { reglesCourriel } from '@/shared/lib/validation'
 import { Button } from '@/shared/ui/button'
 import { Field, FieldGroup, FieldLabel } from '@/shared/ui/field'
 import { Input } from '@/shared/ui/input'
-import { appelerApi } from '@/shared/lib/api'
-import { ATTENTE_RENVOI_MS, reglesCourriel } from './validation'
+import { ATTENTE_RENVOI_MS } from './delais'
 
 /** Après l'inscription (ou une connexion refusée) : ouvrir le lien reçu, ou en demander un autre. */
 export function CourrielEnvoye() {

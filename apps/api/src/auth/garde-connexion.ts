@@ -46,38 +46,55 @@ export class GardeConnexion implements CanActivate {
     if (publique) return true;
 
     const requete = contexte.switchToHttp().getRequest<Request>();
-    const jeton: unknown = requete.cookies?.[COOKIE_ACCES];
-    if (typeof jeton !== 'string') throw nonAuthentifie();
-
-    let charge: ChargeJetonAcces;
-    try {
-      charge = await this.jwt.verifyAsync<ChargeJetonAcces>(jeton); // signature + expiration
-    } catch {
-      throw nonAuthentifie();
-    }
-
-    // Session fermée : refusée tout de suite (lecture Redis, sans la base).
-    let revoquee: number;
-    try {
-      revoquee = await this.redis.exists(cleSessionRevoquee(charge.sid));
-    } catch {
-      // Redis en panne : on refuse (503).
-      throw new ErreurApi(
-        HttpStatus.SERVICE_UNAVAILABLE,
-        'SERVICE_INDISPONIBLE',
-        'Service momentanément indisponible, réessayez',
-      );
-    }
-    if (revoquee) throw nonAuthentifie();
-
-    requete.utilisateur = {
-      id: charge.sub,
-      entrepriseId: charge.ent,
-      role: charge.role,
-      sessionId: charge.sid,
-    };
+    const utilisateur = await lireAcces(
+      this.jwt,
+      this.redis,
+      requete.cookies?.[COOKIE_ACCES],
+    );
+    if (!utilisateur) throw nonAuthentifie();
+    requete.utilisateur = utilisateur;
     return true;
   }
+}
+
+/**
+ * La personne d'un cookie d'accès valable (signature, expiration) dont la session n'est pas fermée ;
+ * sinon null. Redis en panne : 503, on ne laisse rien passer sans savoir.
+ * Utilisée par le garde, et par l'acceptation d'invitation (« déjà connecté ? »).
+ */
+export async function lireAcces(
+  jwt: JwtService,
+  redis: RedisService,
+  jeton: unknown,
+): Promise<UtilisateurConnecte | null> {
+  if (typeof jeton !== 'string') return null;
+
+  let charge: ChargeJetonAcces;
+  try {
+    charge = await jwt.verifyAsync<ChargeJetonAcces>(jeton); // signature + expiration
+  } catch {
+    return null;
+  }
+
+  // Session fermée : refusée tout de suite (lecture Redis, sans la base).
+  let revoquee: number;
+  try {
+    revoquee = await redis.exists(cleSessionRevoquee(charge.sid));
+  } catch {
+    throw new ErreurApi(
+      HttpStatus.SERVICE_UNAVAILABLE,
+      'SERVICE_INDISPONIBLE',
+      'Service momentanément indisponible, réessayez',
+    );
+  }
+  if (revoquee) return null;
+
+  return {
+    id: charge.sub,
+    entrepriseId: charge.ent,
+    role: charge.role,
+    sessionId: charge.sid,
+  };
 }
 
 const nonAuthentifie = () =>

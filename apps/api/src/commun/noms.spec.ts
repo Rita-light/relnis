@@ -1,4 +1,4 @@
-import { memeNom, trierParNom } from './noms.js';
+import { memeNom, trierParNom, trierPersonnes } from './noms.js';
 
 describe('noms', () => {
   it('deux noms qui ne diffèrent que par les majuscules sont le même nom', () => {
@@ -22,5 +22,16 @@ describe('noms', () => {
       'Zone 2',
       'Zone 10',
     ]);
+  });
+
+  it('trie des personnes par nom de famille, puis par prénom', () => {
+    const personnes = [
+      { prenom: 'Marie', nom: 'Tremblay' },
+      { prenom: 'Luc', nom: 'Gagnon' },
+      { prenom: 'Ève', nom: 'Tremblay' },
+    ];
+    expect(
+      trierPersonnes(personnes).map((p) => `${p.prenom} ${p.nom}`),
+    ).toEqual(['Luc Gagnon', 'Ève Tremblay', 'Marie Tremblay']);
   });
 });

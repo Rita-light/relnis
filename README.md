@@ -69,7 +69,7 @@ Détails : [apps/api](apps/api/README.md) · [apps/web](apps/web/README.md)
 | Phase | Contenu |
 | --- | --- |
 | 0 — Fondations ✅ | Inscription, connexion, isolation, permissions, journal d'audit |
-| **1 — Le cœur** (en cours) | Cadre et profil, paramètres et listes de base, articles, mouvements, approbations |
+| **1 — Le cœur** (en cours) | Cadre et profil, paramètres et listes de base, équipe et invitations, articles, mouvements, approbations |
 | 2 — Le terrain | Comptages, fournisseurs, commandes |
 | 3 — L'IA | Lecture des factures |
 | 4 — Vue d'ensemble | Tableau de bord, rapports |

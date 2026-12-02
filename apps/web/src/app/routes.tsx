@@ -67,6 +67,12 @@ export const routes: RouteObject[] = [
             lazy: async () => ({ Component: (await import('@/features/auth/verifier-courriel')).VerifierCourriel }),
           },
           {
+            path: '/invitation',
+            lazy: async () => ({
+              Component: (await import('@/features/auth/accepter-invitation')).AccepterInvitation,
+            }),
+          },
+          {
             path: '/nouveau-mot-de-passe',
             lazy: async () => ({
               Component: (await import('@/features/auth/nouveau-mot-de-passe')).NouveauMotDePasse,
@@ -101,6 +107,18 @@ export const routes: RouteObject[] = [
                         lazy: async () => ({
                           Component: (await import('@/features/parametres/entreprise')).Entreprise,
                         }),
+                      },
+                      // L'équipe : administrateur seulement (verrou de la grille, côté API).
+                      {
+                        element: <RoutePermise action="utilisateurs.gerer" />,
+                        children: [
+                          {
+                            path: 'utilisateurs',
+                            lazy: async () => ({
+                              Component: (await import('@/features/parametres/utilisateurs')).Utilisateurs,
+                            }),
+                          },
+                        ],
                       },
                       // Les 4 listes de base : un seul fichier, téléchargé à la première ouverture de l'une d'elles.
                       { path: 'emplacements', lazy: listeDeBase('Emplacements') },

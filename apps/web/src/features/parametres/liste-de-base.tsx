@@ -5,16 +5,14 @@ import { useTranslation } from 'react-i18next'
 import { usePeut } from '@/app/session/contexte-session'
 import { Carte } from '@/shared/components/carte'
 import { SuccesFormulaire } from '@/shared/components/messages-formulaire'
-import { VERRE_MENU } from '@/shared/lib/effets'
 import { Button } from '@/shared/ui/button'
 import { Checkbox } from '@/shared/ui/checkbox'
-import { Sheet, SheetContent } from '@/shared/ui/sheet'
 import { AttenteLecture } from './attente-lecture'
-import { ConfirmationQuitter } from './confirmation-quitter'
 import { useLecture } from './lecture'
 import { NoteLectureSeule } from './note-lecture-seule'
+import { usePanneau } from './panneau'
 import { PanneauElement } from './panneau-element'
-import { useQuitterSansEnregistrer } from './quitter-sans-enregistrer'
+import { PanneauLateral } from './panneau-lateral'
 import type { ConfigListe, Ligne } from './types-liste'
 
 /**
@@ -27,36 +25,16 @@ export function ListeDeBase<T extends Ligne>({ config }: { config: ConfigListe<T
   const { lecture, relire } = useLecture<T[]>(config.chemin)
   const [afficherArchives, setAfficherArchives] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
-  // Le contenu reste en place pendant que le panneau se referme (animation).
-  const [panneau, setPanneau] = useState<{ ligne?: T }>({})
-  const [ouvert, setOuvert] = useState(false)
-  // Saisie du panneau pas encore enregistrée : fermer le panneau ou quitter l'écran demande confirmation.
-  const [modifie, setModifie] = useState(false)
-  const [confirmerFermeture, setConfirmerFermeture] = useState(false)
-  const navigation = useQuitterSansEnregistrer(ouvert && modifie)
+  const panneau = usePanneau<{ ligne?: T }>({}) // absente : ajout
 
   const ouvrir = (ligne?: T) => {
     setMessage(null)
-    setModifie(false)
-    setPanneau({ ligne })
-    setOuvert(true)
+    panneau.ouvrir({ ligne })
   }
-  const fermer = () => (modifie ? setConfirmerFermeture(true) : setOuvert(false))
   const termine = (texte: string) => {
-    setModifie(false)
-    setOuvert(false)
+    panneau.termine()
     setMessage(texte)
     relire()
-  }
-  const continuerSaisie = () => {
-    setConfirmerFermeture(false)
-    navigation.rester()
-  }
-  const abandonner = () => {
-    setConfirmerFermeture(false)
-    setModifie(false)
-    setOuvert(false)
-    navigation.partir() // si c'était un changement de page, il a lieu
   }
 
   const lignes = lecture.statut === 'pret' ? lecture.donnees : []
@@ -168,34 +146,17 @@ export function ListeDeBase<T extends Ligne>({ config }: { config: ConfigListe<T
       </Carte>
 
       {peutGerer && (
-        // ✕ et Échap passent par fermer() ; un clic à côté ne ferme pas (une saisie se perdrait par mégarde).
-        <Sheet open={ouvert} onOpenChange={(ouvrir) => (ouvrir ? setOuvert(true) : fermer())} disablePointerDismissal>
-          {/* Panneau en verre, à droite ; sur téléphone, presque toute la largeur. */}
-          <SheetContent
-            cote="droite"
-            libelleFermer={t('parametres.listes.fermer')}
-            className={cn(
-              VERRE_MENU,
-              'w-full gap-5 overflow-y-auto border-l border-border/60 p-6 text-popover-foreground sm:max-w-md',
-            )}
-          >
-            <PanneauElement
-              key={panneau.ligne?.id ?? 'ajout'} // formulaire neuf à chaque ouverture
-              config={config}
-              lignes={lignes}
-              ligne={panneau.ligne}
-              fermer={fermer}
-              termine={termine}
-              signalerModification={setModifie}
-            />
-            {/* Dans le panneau : la confirmation s'ouvre par-dessus. */}
-            <ConfirmationQuitter
-              ouverte={confirmerFermeture || navigation.enAttente}
-              rester={continuerSaisie}
-              quitter={abandonner}
-            />
-          </SheetContent>
-        </Sheet>
+        <PanneauLateral panneau={panneau}>
+          <PanneauElement
+            key={panneau.contenu.ligne?.id ?? 'ajout'} // formulaire neuf à chaque ouverture
+            config={config}
+            lignes={lignes}
+            ligne={panneau.contenu.ligne}
+            fermer={panneau.fermer}
+            termine={termine}
+            signalerModification={panneau.signalerModification}
+          />
+        </PanneauLateral>
       )}
     </>
   )

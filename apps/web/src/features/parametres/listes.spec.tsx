@@ -72,6 +72,7 @@ describe('Paramètres, listes de base', () => {
     await utilisateur.click(within(panneau).getByRole('button', { name: 'Enregistrer' }))
 
     expect(await within(panneau).findByText('Ce nom appartient à un élément archivé.')).toBeInTheDocument()
+    await vi.waitFor(() => expect(within(panneau).getByLabelText('Nom')).toHaveFocus()) // le curseur sur le champ refusé
     await utilisateur.click(within(panneau).getByRole('button', { name: 'Restaurer « Vieux local »' }))
 
     expect(await screen.findByText('Élément restauré : « Vieux local ».')).toBeInTheDocument()
@@ -214,7 +215,7 @@ describe('Paramètres, listes de base', () => {
 
     await utilisateur.click(screen.getByRole('link', { name: 'Catégories' }))
     expect(await screen.findByRole('button', { name: 'Ajouter une catégorie' })).toBeInTheDocument()
-    expect(screen.getByText('Aucune catégorie à afficher.')).toBeInTheDocument()
+    expect(await screen.findByText('Aucune catégorie à afficher.')).toBeInTheDocument()
   })
 
   it('catégories : sous-catégories sous leur parente ; seules les principales peuvent être parentes', async () => {

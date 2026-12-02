@@ -1,19 +1,23 @@
-import { Building2, ClipboardList, FolderTree, MapPin, Ruler, Settings, type LucideIcon } from 'lucide-react'
+import { Building2, ClipboardList, FolderTree, MapPin, Ruler, Settings, Users, type LucideIcon } from 'lucide-react'
 import { cn } from 'cn'
 import { useTranslation } from 'react-i18next'
 import { NavLink, Outlet } from 'react-router'
+import { usePermissions } from '@/app/session/contexte-session'
 import { TitrePage } from '@/shared/components/titre-page'
 import { REFLET, VERRE } from '@/shared/lib/effets'
 
 interface Onglet {
   chemin: string // sous /parametres
-  cle: 'entreprise' | 'emplacements' | 'categories' | 'unites' | 'motifs' // clé de parametres.onglets.*
+  cle: 'entreprise' | 'emplacements' | 'categories' | 'unites' | 'motifs' | 'utilisateurs' // parametres.onglets.*
   icone: LucideIcon
+  /** Action exigée pour voir l'onglet ; absente : visible par qui ouvre « Paramètres ». */
+  action?: string
 }
 
-// Un onglet par partie (les Utilisateurs s'ajouteront à l'étape 3).
+// Un onglet par partie.
 const ONGLETS: Onglet[] = [
   { chemin: 'entreprise', cle: 'entreprise', icone: Building2 },
+  { chemin: 'utilisateurs', cle: 'utilisateurs', icone: Users, action: 'utilisateurs.gerer' },
   { chemin: 'emplacements', cle: 'emplacements', icone: MapPin },
   { chemin: 'categories', cle: 'categories', icone: FolderTree },
   { chemin: 'unites', cle: 'unites', icone: Ruler },
@@ -23,6 +27,7 @@ const ONGLETS: Onglet[] = [
 /** « Paramètres » : un onglet par partie. Chaque onglet n'autorise que les modifications permises au rôle. */
 export function Parametres() {
   const { t } = useTranslation()
+  const peut = usePermissions()
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-6">
@@ -32,7 +37,7 @@ export function Parametres() {
         aria-label={t('parametres.sousMenu')}
         className={cn(VERRE, REFLET, 'flex gap-1 overflow-x-auto rounded-xl border border-border/60 p-1')}
       >
-        {ONGLETS.map(({ chemin, cle, icone: Icone }) => (
+        {ONGLETS.filter((o) => !o.action || peut(o.action)).map(({ chemin, cle, icone: Icone }) => (
           <NavLink
             key={chemin}
             to={chemin}

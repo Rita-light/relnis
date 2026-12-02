@@ -91,7 +91,14 @@
     "NIVEAUX_DEPASSES": "Deux niveaux au plus : une sous-catégorie ne peut pas avoir de sous-catégories.",
     "PARENTE_INVALIDE": "Cette catégorie parente n'est pas valide.",
     "PARENTE_ARCHIVEE": "Sa catégorie parente est archivée : restaurez-la d'abord.",
-    "SOUS_CATEGORIES_ACTIVES": "Archivez d'abord ses sous-catégories."
+    "SOUS_CATEGORIES_ACTIVES": "Archivez d'abord ses sous-catégories.",
+    "ENVOI_EN_COURS": "Un envoi est déjà en cours pour cette adresse. Réessayez dans un instant.",
+    "COURRIEL_NON_ENVOYE": "Le courriel n'a pas pu être envoyé. Rien n'a changé : réessayez.",
+    "INVITATION_MODIFIEE": "L'invitation a changé pendant l'envoi (annulée, renvoyée ou acceptée). Rien n'a été enregistré.",
+    "INVITATION_ACCEPTEE": "Cette invitation a déjà été acceptée.",
+    "PROPRE_COMPTE": "Vous ne pouvez ni changer votre propre rôle ni désactiver votre compte.",
+    "DERNIER_ADMINISTRATEUR": "L'entreprise doit garder au moins un administrateur actif.",
+    "DEJA_CONNECTE": "Une session est déjà ouverte dans ce navigateur. Déconnectez-vous d'abord pour accepter cette invitation."
   },
   "authentification": {
     "panneau": {
@@ -159,6 +166,20 @@
     "seConnecter": "Se connecter",
     "titreLienInvalide": "Lien non valide",
     "nouveauLien": "Demander un nouveau lien"
+  },
+  "invitation": {
+    "titre": "Rejoindre {{entreprise}}",
+    "sousTitre": "{{invitant}} vous invite à rejoindre l'équipe sur Relnis, avec le rôle {{role}}.",
+    "courrielFixe": "Votre compte sera créé avec ce courriel, celui qui a reçu l'invitation.",
+    "creer": "Créer mon compte",
+    "titreInvalide": "Invitation non valable",
+    "compteExiste": "Ce courriel a déjà un compte Relnis. Connectez-vous avec celui-ci.",
+    "demanderNouvelle": "Demandez une nouvelle invitation à la personne qui vous a envoyé ce lien.",
+    "seConnecter": "Se connecter",
+    "titreConnecte": "Une session est déjà ouverte",
+    "texteConnecte": "Ce navigateur est connecté au compte de {{nom}}. Pour accepter cette invitation, déconnectez-vous d'abord.",
+    "seDeconnecter": "Se déconnecter",
+    "retourAccueil": "Retour à l'accueil"
   },
   "legal": {
     "preliminaire": "Version préliminaire : ce texte décrit l'application telle qu'elle est aujourd'hui. Il sera complété et validé avant la mise en production.",
@@ -230,7 +251,61 @@
       "emplacements": "Emplacements",
       "categories": "Catégories",
       "unites": "Unités",
-      "motifs": "Motifs"
+      "motifs": "Motifs",
+      "utilisateurs": "Utilisateurs"
+    },
+    "utilisateurs": {
+      "titre": "Équipe",
+      "description": "Les personnes qui utilisent Relnis dans votre entreprise, et ce que leur rôle leur permet.",
+      "inviter": "Inviter une personne",
+      "afficherDesactives": "Afficher les comptes désactivés ({{nombre}})",
+      "nom": "Nom",
+      "role": "Rôle",
+      "derniereConnexion": "Dernière connexion",
+      "jamais": "Jamais",
+      "vous": "(vous)",
+      "compteDesactive": "Désactivé",
+      "modifierAcces": "Modifier l'accès de {{nom}}",
+      "rolesAide": {
+        "EMPLOYE": "Fait les entrées, sorties et transferts de stock.",
+        "GESTIONNAIRE": "Gère aussi les articles, les catégories et les unités, et approuve les mouvements.",
+        "ADMINISTRATEUR": "A tous les droits, dont les paramètres et l'équipe.",
+        "COMPTABLE": "Consulte le stock, les coûts et les rapports, sans rien modifier."
+      },
+      "deconnexionAvertissement": "Un changement de rôle ou de statut déconnecte la personne : elle se reconnecte avec ses nouveaux droits.",
+      "enregistrerRole": "Enregistrer le rôle",
+      "statut": "Statut du compte",
+      "desactiverAide": "Un compte désactivé ne peut plus se connecter. Son historique est gardé.",
+      "reactiverAide": "Ce compte est désactivé. Le réactiver permet de se connecter de nouveau.",
+      "desactiver": "Désactiver le compte",
+      "reactiver": "Réactiver le compte",
+      "confirmerDesactivation": "Désactiver le compte de {{nom}} ? La personne sera déconnectée tout de suite.",
+      "ouiDesactiver": "Oui, désactiver",
+      "roleModifie": "Nouveau rôle pour {{nom}} : {{role}}.",
+      "desactive": "Compte désactivé : {{nom}}.",
+      "reactive": "Compte réactivé : {{nom}}.",
+      "invitations": {
+        "titre": "Invitations en attente",
+        "vide": "Aucune invitation en attente.",
+        "titreFormulaire": "Inviter une personne",
+        "aide": "Elle recevra par courriel un lien valable 3 jours pour créer son compte.",
+        "envoyer": "Envoyer l'invitation",
+        "envoi": "Envoi",
+        "envoyeePar": "Le {{date}}, par {{nom}}",
+        "statut": "Statut",
+        "expireLe": "Expire le {{date}}",
+        "expiree": "Expirée",
+        "renvoyer": "Renvoyer",
+        "renvoyerA": "Renvoyer l'invitation à {{courriel}}",
+        "annuler": "Annuler",
+        "annulerA": "Annuler l'invitation de {{courriel}}",
+        "confirmerAnnulation": "Annuler l'invitation ?",
+        "ouiAnnuler": "Oui, annuler",
+        "non": "Non",
+        "envoyee": "Invitation envoyée à {{courriel}}.",
+        "renvoyee": "Invitation renvoyée à {{courriel}} : le lien précédent ne fonctionne plus.",
+        "annulee": "Invitation annulée : {{courriel}}."
+      }
     },
     "listes": {
       "nom": "Nom",

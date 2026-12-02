@@ -33,6 +33,26 @@ export class CourrielsService {
     });
   }
 
+  /** Invitation à rejoindre une entreprise : le lien mène à la page où l'on crée son compte. */
+  async envoyerInvitation(
+    courriel: string,
+    invitation: { entreprise: string; invitant: string; role: string },
+    jeton: string,
+    dureeJours: number,
+  ) {
+    const lien = `${this.config.getOrThrow<string>('URL_WEB')}/invitation?jeton=${jeton}`;
+    // Noms saisis par des personnes : sur une seule ligne dans le sujet (un saut de ligne n'y a pas sa place).
+    const uneLigne = (texte: string) => texte.replace(/\s+/g, ' ').trim();
+
+    await this.mailer.send({
+      to: courriel,
+      subject: `Invitation à rejoindre ${uneLigne(invitation.entreprise)} sur Relnis`,
+      template: 'invitation',
+      context: { ...invitation, lien, dureeJours },
+      attachments: [LOGO],
+    });
+  }
+
   /** Lien pour choisir un nouveau mot de passe. */
   async envoyerReinitialisation(
     destinataire: { courriel: string; prenom: string },

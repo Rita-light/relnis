@@ -13,3 +13,11 @@ export const memeNom = (a: string, b: string) =>
 /** Copie triée par nom, dans l'ordre alphabétique français. */
 export const trierParNom = <T extends { nom: string }>(lignes: T[]) =>
   lignes.toSorted((a, b) => ORDRE.compare(a.nom, b.nom));
+
+/** Copie de personnes triée par nom de famille, puis prénom (ordre alphabétique français). */
+export const trierPersonnes = <T extends { nom: string; prenom: string }>(
+  personnes: T[],
+) =>
+  personnes.toSorted(
+    (a, b) => ORDRE.compare(a.nom, b.nom) || ORDRE.compare(a.prenom, b.prenom),
+  );

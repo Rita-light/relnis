@@ -1,19 +1,19 @@
 import { useEffect, useState } from 'react'
 import { LoaderCircle } from 'lucide-react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
-import { Trans, useTranslation } from 'react-i18next'
+import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
+import { InputMotDePasse } from '@/shared/components/input-mot-de-passe'
+import { JaugeSolidite } from '@/shared/components/jauge-solidite'
 import { ErreurChamp, ErreurFormulaire } from '@/shared/components/messages-formulaire'
-import { Button } from '@/shared/ui/button'
-import { Checkbox } from '@/shared/ui/checkbox'
-import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel } from '@/shared/ui/field'
-import { Input } from '@/shared/ui/input'
 import { appelerApi } from '@/shared/lib/api'
 import { aLeCode } from '@/shared/lib/erreurs'
-import { InputMotDePasse } from './input-mot-de-passe'
-import { JaugeSolidite } from './jauge-solidite'
-import { prechargerSolidite, regleSolidite } from './solidite-mot-de-passe'
-import { MOT_DE_PASSE_MAX, MOT_DE_PASSE_MIN, reglesCourriel, reglesTexte } from './validation'
+import { prechargerSolidite, regleSolidite } from '@/shared/lib/solidite-mot-de-passe'
+import { MOT_DE_PASSE_MAX, MOT_DE_PASSE_MIN, reglesCourriel, reglesTexte } from '@/shared/lib/validation'
+import { Button } from '@/shared/ui/button'
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/shared/ui/field'
+import { Input } from '@/shared/ui/input'
+import { CaseConditions } from './case-conditions'
 
 interface Valeurs {
   nomEntreprise: string
@@ -23,9 +23,6 @@ interface Valeurs {
   motDePasse: string
   accepteConditions: boolean
 }
-
-// Les pages légales s'ouvrent dans un nouvel onglet : le formulaire rempli reste intact.
-const lienLegal = 'text-lien underline underline-offset-4'
 
 // Infos que la personne pourrait réutiliser dans son mot de passe.
 const CHAMPS_PERSONNELS = ['courriel', 'prenom', 'nom', 'nomEntreprise'] as const
@@ -157,37 +154,12 @@ export function Inscription() {
             <ErreurChamp erreur={errors.motDePasse} min={MOT_DE_PASSE_MIN} />
           </Field>
 
-          {/* Consentement obligatoire (Loi 25) ; Controller car la case Base UI n'est pas un <input> natif */}
+          {/* Consentement obligatoire (Loi 25) */}
           <Controller
             name="accepteConditions"
             control={control}
             rules={{ validate: (coche) => coche }}
-            render={({ field, fieldState }) => (
-              <Field orientation="horizontal" data-invalid={fieldState.invalid}>
-                <Checkbox
-                  id="accepteConditions"
-                  checked={field.value}
-                  onCheckedChange={field.onChange}
-                  inputRef={field.ref}
-                  aria-invalid={fieldState.invalid}
-                />
-                <FieldContent>
-                  <label htmlFor="accepteConditions" className="text-sm leading-snug">
-                    <Trans
-                      i18nKey="inscription.accepte"
-                      components={{
-                        conditions: <Link to="/conditions" target="_blank" rel="noreferrer" className={lienLegal} />,
-                        confidentialite: (
-                          <Link to="/confidentialite" target="_blank" rel="noreferrer" className={lienLegal} />
-                        ),
-                      }}
-                    />
-                    <span className="sr-only"> {t('commun.nouvelOnglet')}</span>
-                  </label>
-                  <ErreurChamp erreur={fieldState.error} message={t('validation.accepter')} />
-                </FieldContent>
-              </Field>
-            )}
+            render={({ field, fieldState }) => <CaseConditions field={field} erreur={fieldState.error} />}
           />
 
           <Button type="submit" variant="action" size="lg" disabled={isSubmitting}>

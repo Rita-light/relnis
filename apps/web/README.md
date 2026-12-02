@@ -18,7 +18,7 @@ Installation : voir le [README principal](../../README.md). Commandes à lancer 
 | Dossier | Contenu |
 | --- | --- |
 | `app/` | Démarrage, routes, session, thème, cadre des écrans connectés (`cadre/`), écrans globaux (chargement, page introuvable, accès refusé…) |
-| `features/<fonctionnalité>/` | Pages et composants d'une seule fonctionnalité (`auth`, `accueil`, `profil`…) |
+| `features/<fonctionnalité>/` | Pages et composants d'une seule fonctionnalité (`auth`, `accueil`, `profil`, `parametres`…) |
 | `shared/` | Ce que plusieurs fonctionnalités utilisent : `ui/` (shadcn, généré), `components/`, `lib/` |
 | `i18n/` | Configuration des langues et textes (`locales/`) |
 | `test/` | Préparation des tests et outils partagés (fausse API, montage de l'application) |
@@ -30,7 +30,8 @@ Un fichier vit dans sa fonctionnalité ; il monte dans `shared/` seulement quand
 - **Pages** : chacune est téléchargée à sa première ouverture (`lazy` dans `src/app/routes.tsx`, en forme fonction) ; une nouvelle page s'ajoute de la même façon. Un écran connecté se range sous le cadre ; sa section du menu = une ligne dans `SECTIONS` (`src/app/cadre/navigation.tsx`), avec l'action exigée (ou une liste : une seule suffit).
 - **Permissions** : `usePeut('articles.gerer')` cache un bouton ; `<RoutePermise action="…">` affiche « Accès refusé » sur un écran interdit. Pour l'affichage seulement : l'API vérifie toujours.
 - **Mise en page** : `TitrePage` (icône Océan) en haut de chaque écran, `Carte` pour chaque bloc ; verre et reflet tirés de `src/shared/lib/effets.ts` (opaques si le système demande moins de transparence).
-- **Formulaires** : pendant l'envoi, tout le formulaire est désactivé (`<fieldset disabled>`) ; une saisie non enregistrée est protégée avant de quitter (`useQuitterSansEnregistrer` + `ConfirmationQuitter`, dans `src/features/parametres` pour l'instant).
+- **Formulaires** : pendant l'envoi, tout le formulaire est désactivé (`<fieldset disabled>`), puis le curseur va sur le champ refusé par l'API. Une saisie non enregistrée est protégée avant de quitter (`useQuitterSansEnregistrer` + `ConfirmationQuitter`) ; formulaire dans un panneau latéral : `usePanneau` + `PanneauLateral` (dans `src/features/parametres` pour l'instant).
+- **Mots de passe** : champ et jauge communs (`src/shared/components/input-mot-de-passe.tsx`, `jauge-solidite.tsx`) ; règles des champs, les mêmes que l'API : `src/shared/lib/validation.ts`.
 - **Listes de base** : une liste = une configuration dans `src/features/parametres/listes.tsx` ; tableau, panneau, archivage et suppression sont communs (`liste-de-base.tsx`).
 - **Textes** : jamais en dur ; une clé dans `src/i18n/locales/fr.json` et `en.json`, affichée avec `t('ecran.cle')`.
 - **Documents légaux** : trop longs pour `fr.json`, ils sont dans `src/features/legal/documents.fr.ts` et `.en.ts` (même forme imposée par le type).

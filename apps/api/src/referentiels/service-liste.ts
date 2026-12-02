@@ -5,6 +5,7 @@ import { memeNom, trierParNom } from '../commun/noms.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { enregistrerAuJournal, type Provenance } from '../journal/journal.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { verrouiller } from '../prisma/verrou.js';
 
 export type Tx = Prisma.TransactionClient;
 
@@ -166,7 +167,7 @@ export abstract class ServiceListe<
    */
   private avecVerrou<T>(entrepriseId: string, travail: (tx: Tx) => Promise<T>) {
     return this.prisma.avecEntreprise(entrepriseId, async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${this.table}:${entrepriseId}`}, 0))`;
+      await verrouiller(tx, `${this.table}:${entrepriseId}`);
       return travail(tx);
     });
   }

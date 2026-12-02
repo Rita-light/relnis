@@ -1,10 +1,10 @@
 import { screen } from '@testing-library/react'
 import { afficherApp, repondre, simulerApi } from '@/test/outils'
-import { prechargerSolidite } from './solidite-mot-de-passe'
+import { prechargerSolidite } from '@/shared/lib/solidite-mot-de-passe'
 
 // On observe le préchargement des dictionnaires sans changer le reste du module.
-vi.mock('./solidite-mot-de-passe', async (original) => ({
-  ...(await original<typeof import('./solidite-mot-de-passe')>()),
+vi.mock('@/shared/lib/solidite-mot-de-passe', async (original) => ({
+  ...(await original<typeof import('@/shared/lib/solidite-mot-de-passe')>()),
   prechargerSolidite: vi.fn(),
 }))
 
