@@ -58,6 +58,7 @@ npm run db:roles-dev -w @relnis/api  # ouvre la connexion de ces rôles (mots de
 npm run db:generate -w @relnis/api
 npm run start:dev -w @relnis/api     # API : http://localhost:3000/api/docs
 npm run dev -w @relnis/web           # interface : http://localhost:5173
+npm run db:demo -w @relnis/api       # facultatif : articles de démonstration (entreprise « Plomberie Tremblay »)
 ```
 
 `npm run verifier` lance tout ce que vérifie le CI (lint, formatage, types, tests, build). Formater : `npm run format -w @relnis/api` (ou `-w @relnis/web`).
