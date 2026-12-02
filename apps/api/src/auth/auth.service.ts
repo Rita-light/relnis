@@ -24,6 +24,7 @@ import { ChangerMotDePasseDto } from './dto/changer-mot-de-passe.dto.js';
 import { ConnexionDto } from './dto/connexion.dto.js';
 import { ModifierProfilDto } from './dto/modifier-profil.dto.js';
 import { InscriptionDto } from './dto/inscription.dto.js';
+import { consentement } from './conditions.js';
 import { hacherJeton } from './hacher-jeton.js';
 import { JetonsService } from './jetons.service.js';
 import {
@@ -143,8 +144,6 @@ export class AuthService {
 
     await this.redis.del(echecs); // réussite : échecs oubliés
 
-    const jetonRenouvellement = randomBytes(32).toString('base64url');
-    const maintenant = Date.now();
     const session = await this.systeme.$transaction(async (tx) => {
       // Verrouille l'utilisateur ; échoue si le mot de passe a changé (ou le compte désactivé) entre-temps.
       const { count } = await tx.utilisateur.updateMany({
@@ -153,38 +152,15 @@ export class AuthService {
           motDePasseHache: utilisateur.motDePasseHache,
           actif: true,
         },
-        data: { derniereConnexion: new Date(maintenant) },
+        data: { derniereConnexion: new Date() },
       });
       if (count === 0) throw identifiantsInvalides();
-
-      const ouverte = await tx.session.create({
-        data: {
-          utilisateurId: utilisateur.id,
-          jetonRenouvellementHache: hacherJeton(jetonRenouvellement),
-          appareil: provenance.appareil?.slice(0, 255),
-          adresseIp: provenance.adresseIp,
-          expireLe: new Date(maintenant + DUREE_INACTIVITE_MS),
-          expireAbsoluLe: new Date(maintenant + DUREE_ABSOLUE_MS),
-        },
-      });
-      await enregistrerAuJournal(
-        tx,
-        {
-          entrepriseId: utilisateur.entrepriseId,
-          utilisateurId: utilisateur.id,
-          role: utilisateur.role,
-          action: 'auth.connexion',
-          tableConcernee: 'sessions',
-          ligneId: ouverte.id,
-        },
-        provenance,
-      );
-      return ouverte;
+      return this.ouvrirSession(tx, utilisateur, provenance);
     });
 
     return {
-      jetonAcces: await this.signerAcces(utilisateur, session.id),
-      jetonRenouvellement,
+      jetonAcces: await this.signerAcces(utilisateur, session.sessionId),
+      jetonRenouvellement: session.jetonRenouvellement,
       utilisateur: {
         id: utilisateur.id,
         prenom: utilisateur.prenom,
@@ -404,8 +380,44 @@ export class AuthService {
     await executerLot(lot);
   }
 
+  /**
+   * Ouvre une session dans la transaction donnée, inscrite au journal (connexion, invitation acceptée).
+   * Le jeton de renouvellement en clair ne part qu'en cookie : seul son haché est gardé.
+   */
+  async ouvrirSession(
+    tx: Prisma.TransactionClient,
+    utilisateur: { id: string; entrepriseId: string; role: Role },
+    provenance: Provenance,
+  ) {
+    const jetonRenouvellement = randomBytes(32).toString('base64url');
+    const maintenant = Date.now();
+    const session = await tx.session.create({
+      data: {
+        utilisateurId: utilisateur.id,
+        jetonRenouvellementHache: hacherJeton(jetonRenouvellement),
+        appareil: provenance.appareil?.slice(0, 255),
+        adresseIp: provenance.adresseIp,
+        expireLe: new Date(maintenant + DUREE_INACTIVITE_MS),
+        expireAbsoluLe: new Date(maintenant + DUREE_ABSOLUE_MS),
+      },
+    });
+    await enregistrerAuJournal(
+      tx,
+      {
+        entrepriseId: utilisateur.entrepriseId,
+        utilisateurId: utilisateur.id,
+        role: utilisateur.role,
+        action: 'auth.connexion',
+        tableConcernee: 'sessions',
+        ligneId: session.id,
+      },
+      provenance,
+    );
+    return { sessionId: session.id, jetonRenouvellement };
+  }
+
   /** Jeton d'accès de 15 min : identité, entreprise, rôle, session. */
-  private signerAcces(
+  signerAcces(
     utilisateur: { id: string; entrepriseId: string; role: Role },
     sessionId: string,
   ) {
@@ -602,6 +614,7 @@ export class AuthService {
             motDePasseHache,
             role: Role.ADMINISTRATEUR,
             langue: dto.langue,
+            ...consentement(), // case cochée (vérifiée par le DTO) : on en garde la preuve
           },
         });
         // Exemples (emplacement, unités, motifs) : une entreprise neuve peut travailler tout de suite.

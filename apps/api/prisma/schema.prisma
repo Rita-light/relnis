@@ -48,6 +48,7 @@ model Entreprise {
   modifieLe            DateTime            @updatedAt @map("modifie_le") @db.Timestamptz(3)
 
   utilisateurs Utilisateur[]
+  invitations  Invitation[]
   permissions  Permission[]
   journal      JournalAudit[]
   emplacements Emplacement[]
@@ -103,13 +104,18 @@ model Utilisateur {
   deuxFaActive          Boolean   @default(false) @map("deux_fa_active")
   actif                 Boolean   @default(true)
   derniereConnexion     DateTime? @map("derniere_connexion") @db.Timestamptz(3)
+  /// Preuve du consentement (Loi 25) : quand, et quelle version des conditions (leur date).
+  /// Null : compte créé avant que l'accord soit enregistré.
+  conditionsAccepteesLe DateTime? @map("conditions_acceptees_le") @db.Timestamptz(3)
+  versionConditions     String?   @map("version_conditions") @db.VarChar(20)
   creeLe                DateTime  @default(now()) @map("cree_le") @db.Timestamptz(3)
   modifieLe             DateTime  @updatedAt @map("modifie_le") @db.Timestamptz(3)
 
-  entreprise Entreprise     @relation(fields: [entrepriseId], references: [id], onDelete: Restrict)
-  jetons     Jeton[]
-  sessions   Session[]
-  journal    JournalAudit[]
+  entreprise          Entreprise     @relation(fields: [entrepriseId], references: [id], onDelete: Restrict)
+  jetons              Jeton[]
+  sessions            Session[]
+  journal             JournalAudit[]
+  invitationsEnvoyees Invitation[]
 
   @@unique([id, entrepriseId])
   @@index([entrepriseId])
@@ -121,6 +127,32 @@ enum TypeJeton {
   MOT_DE_PASSE
 
   @@map("type_jeton")
+}
+
+/// Invitation à rejoindre l'entreprise. Une seule par entreprise et par courriel : réinviter met à jour
+/// la même ligne (nouveau lien, nouvelle échéance) ; l'historique est au journal. Seul le haché du jeton
+/// est enregistré. En attente : ni acceptée, ni annulée, ni expirée.
+model Invitation {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  entrepriseId String    @map("entreprise_id") @db.Uuid
+  /// Toujours enregistré en minuscules.
+  courriel     String    @db.VarChar(254)
+  /// Rôle donné au compte à l'acceptation.
+  role         Role
+  inviteParId  String    @map("invite_par_id") @db.Uuid
+  jetonHache   String    @unique @map("jeton_hache") @db.Char(64)
+  expireLe     DateTime  @map("expire_le") @db.Timestamptz(3)
+  accepteeLe   DateTime? @map("acceptee_le") @db.Timestamptz(3)
+  annuleeLe    DateTime? @map("annulee_le") @db.Timestamptz(3)
+  creeLe       DateTime  @default(now()) @map("cree_le") @db.Timestamptz(3)
+  modifieLe    DateTime  @updatedAt @map("modifie_le") @db.Timestamptz(3)
+
+  entreprise Entreprise  @relation(fields: [entrepriseId], references: [id], onDelete: Restrict)
+  invitePar  Utilisateur @relation(fields: [inviteParId, entrepriseId], references: [id, entrepriseId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([entrepriseId, courriel])
+  @@index([inviteParId])
+  @@map("invitations")
 }
 
 /// Jeton à usage unique envoyé par courriel. Seul son haché (SHA-256) est enregistré.
@@ -145,6 +177,10 @@ enum MotifFermeture {
   REUTILISATION_DETECTEE
   /// Mot de passe réinitialisé : toutes les sessions sont fermées.
   MOT_DE_PASSE_CHANGE
+  /// Un administrateur a changé le rôle : reconnexion avec les nouveaux droits.
+  ROLE_MODIFIE
+  /// Un administrateur a désactivé le compte.
+  COMPTE_DESACTIVE
 
   @@map("motif_fermeture")
 }

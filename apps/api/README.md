@@ -25,7 +25,7 @@ Installation : voir le [README principal](../../README.md). Commandes à lancer 
 | Variable | Rôle PostgreSQL | Pour |
 | --- | --- | --- |
 | `DATABASE_URL` | `relnis_app` | Toute l'API (`PrismaService`) ; soumis à l'isolation entre entreprises ; `DELETE` seulement sur les 4 listes de base |
-| `DATABASE_URL_SYSTEME` | `relnis_systeme` | L'authentification seulement (`PrismaSystemeService`, fourni par `AuthModule`) |
+| `DATABASE_URL_SYSTEME` | `relnis_systeme` | L'authentification seulement, invitations comprises (`PrismaSystemeService`, fourni par `AuthModule`) |
 | `DATABASE_URL_MIGRATION` | `relnis` (propriétaire) | Les migrations et les tests (préparation, nettoyage) |
 
 L'API refuse de démarrer si un rôle n'est pas celui attendu, est superutilisateur, propriétaire des tables (ou membre de ce rôle) ou mal réglé pour le RLS. Les rôles et leurs droits sont créés par les migrations, sans mot de passe ; `db:roles-dev` ouvre leur connexion en local. Hors local, le compte de migration doit pouvoir créer des rôles (`CREATEROLE`).
@@ -40,5 +40,6 @@ L'API refuse de démarrer si un rôle n'est pas celui attendu, est superutilisat
 - Erreurs au format `{ code, message, details }` : `throw new ErreurApi(statut, 'CODE', 'message')`.
 - Données reçues validées par un DTO ; un champ non prévu est refusé. Modification partielle (`PATCH`) : `@Facultatif()` plutôt que `@IsOptional()`, pour que `null` soit refusé.
 - Montants en texte dans l'API (« 250.00 »), jamais en nombre à virgule : `src/commun/montants.ts`.
-- Courriels : modèles dans `src/courriels/modeles` (layout commun) ; en local, Mailpit les affiche sur <http://localhost:8025>.
+- Courriels : modèles dans `src/courriels/modeles` (layout commun) ; en local, Mailpit les affiche sur <http://localhost:8025>. Délais d'envoi et nouvelles tentatives (3 essais si l'erreur est passagère) : `app.module.ts`.
+- Conditions d'utilisation modifiées : nouvelle date dans `VERSION_CONDITIONS` (`src/auth/conditions.ts`) et `MISE_A_JOUR` (interface) ; chaque compte garde la version acceptée.
 - ESM : imports relatifs en `.js`. Tests avec Vitest (`vi.fn()`).

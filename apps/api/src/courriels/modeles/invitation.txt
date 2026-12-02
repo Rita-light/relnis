@@ -1,0 +1,9 @@
+Bonjour,
+
+{{ invitant }} vous invite à rejoindre {{ entreprise }} sur Relnis, avec le rôle {{ role }}. Relnis sert à suivre le stock de l'entreprise : articles, emplacements et mouvements.
+
+Pour créer votre compte, ouvrez ce lien :
+
+{{ lien }}
+
+Ce lien est valable {{ dureeJours }} jours et ne fonctionne qu'une fois. Vous ne connaissez pas {{ entreprise }} ? Ignorez simplement ce message : aucun compte ne sera créé.

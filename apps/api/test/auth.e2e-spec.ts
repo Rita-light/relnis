@@ -13,6 +13,7 @@ import {
   cleEchecs,
   MAX_ECHECS_TOTAL,
 } from '../src/auth/auth.service.js';
+import { VERSION_CONDITIONS } from '../src/auth/conditions.js';
 import { configurerApp } from '../src/configurer-app.js';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 import { PrismaSystemeService } from '../src/prisma/prisma.service.js';
@@ -206,6 +207,19 @@ describe('Authentification (e2e)', () => {
         /^\$argon2id\$v=19\$m=19456,t=2,p=1\$/,
       );
       expect(utilisateur.langue).toBe('fr'); // sans langue envoyée : français
+    });
+
+    it('garde la preuve du consentement : quand, et quelle version des conditions (Loi 25)', async () => {
+      const avant = Date.now();
+      const res = await inscrire(nouvelleInscription()).expect(201);
+
+      const utilisateur = await prisma.utilisateur.findUniqueOrThrow({
+        where: { id: res.body.utilisateurId },
+      });
+      expect(utilisateur.versionConditions).toBe(VERSION_CONDITIONS);
+      expect(
+        utilisateur.conditionsAccepteesLe?.getTime(),
+      ).toBeGreaterThanOrEqual(avant);
     });
 
     it("garde la langue de l'interface, pour l'administrateur et son entreprise", async () => {

@@ -14,6 +14,10 @@ export const ACTIONS_JOURNAL = [
   'auth.reutilisation_detectee',
   'utilisateur.profil_modifie',
   'utilisateur.mot_de_passe_change',
+  // Invitations (envoyee : première fois ou renvoi, nouveau lien ; acceptee : compte créé)
+  'invitation.envoyee',
+  'invitation.annulee',
+  'invitation.acceptee',
   'entreprise.parametres_modifies',
   // Listes de base (modifie : archiver et restaurer compris)
   'emplacement.cree',

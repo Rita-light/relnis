@@ -26,7 +26,18 @@ import { SanteModule } from './sante/sante.module.js';
       useFactory: (config: ConfigService) => ({
         transport: new SmtpTransport({
           url: config.getOrThrow<string>('SMTP_URL'),
+          // Écrits ici pour ne jamais changer en silence. Plus courts que ceux par défaut (jusqu'à 5 min) :
+          // l'administrateur qui invite attend la réponse ; un serveur bloqué doit échouer vite.
+          timeouts: {
+            connect: '10s',
+            greeting: '10s',
+            command: '20s',
+            data: '30s',
+          },
         }),
+        // Une erreur passagère (réseau, serveur occupé) est réessayée : 3 essais, pause de 1 s puis 2 s.
+        // Une erreur définitive (adresse refusée) échoue tout de suite.
+        retry: { attempts: 3 },
         from: config.getOrThrow<string>('COURRIEL_EXPEDITEUR'),
         // Modèles de ./courriels/modeles, enveloppés dans layout.html. Relus à chaque envoi hors production.
         templates: new FileTemplateEngine({
