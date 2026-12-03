@@ -47,17 +47,24 @@ model Entreprise {
   creeLe               DateTime            @default(now()) @map("cree_le") @db.Timestamptz(3)
   modifieLe            DateTime            @updatedAt @map("modifie_le") @db.Timestamptz(3)
 
-  utilisateurs Utilisateur[]
-  invitations  Invitation[]
-  permissions  Permission[]
-  journal      JournalAudit[]
-  emplacements Emplacement[]
-  categories   Categorie[]
-  unites       Unite[]
-  motifs       Motif[]
-  articles     Article[]
-  codesBarres  CodeBarres[]
-  conversions  ConversionArticle[]
+  utilisateurs  Utilisateur[]
+  invitations   Invitation[]
+  permissions   Permission[]
+  journal       JournalAudit[]
+  emplacements  Emplacement[]
+  categories    Categorie[]
+  unites        Unite[]
+  motifs        Motif[]
+  articles      Article[]
+  codesBarres   CodeBarres[]
+  conversions   ConversionArticle[]
+  mouvements    Mouvement[]
+  soldes        Solde[]
+  coutsArticles CoutArticle[]
+  couches       CoucheCout[]
+  consommations ConsommationCouche[]
+  compteurs     Compteur[]
+  requetes      RequeteTraitee[]
 
   @@map("entreprises")
 }
@@ -114,11 +121,13 @@ model Utilisateur {
   creeLe                DateTime  @default(now()) @map("cree_le") @db.Timestamptz(3)
   modifieLe             DateTime  @updatedAt @map("modifie_le") @db.Timestamptz(3)
 
-  entreprise          Entreprise     @relation(fields: [entrepriseId], references: [id], onDelete: Restrict)
+  entreprise          Entreprise       @relation(fields: [entrepriseId], references: [id], onDelete: Restrict)
   jetons              Jeton[]
   sessions            Session[]
   journal             JournalAudit[]
   invitationsEnvoyees Invitation[]
+  mouvements          Mouvement[]
+  requetes            RequeteTraitee[]
 
   @@unique([id, entrepriseId])
   @@index([entrepriseId])
@@ -267,8 +276,11 @@ model Emplacement {
   creeLe       DateTime        @default(now()) @map("cree_le") @db.Timestamptz(3)
   modifieLe    DateTime        @updatedAt @map("modifie_le") @db.Timestamptz(3)
 
-  entreprise Entreprise @relation(fields: [entrepriseId], references: [id], onDelete: Restrict)
+  entreprise Entreprise  @relation(fields: [entrepriseId], references: [id], onDelete: Restrict)
+  mouvements Mouvement[]
+  soldes     Solde[]
 
+  @@unique([id, entrepriseId])
   @@unique([entrepriseId, nom])
   @@map("emplacements")
 }
@@ -305,9 +317,10 @@ model Unite {
   creeLe       DateTime @default(now()) @map("cree_le") @db.Timestamptz(3)
   modifieLe    DateTime @updatedAt @map("modifie_le") @db.Timestamptz(3)
 
-  entreprise     Entreprise          @relation(fields: [entrepriseId], references: [id], onDelete: Restrict)
-  articlesEnBase Article[]           @relation("UniteBase")
-  conversions    ConversionArticle[]
+  entreprise       Entreprise          @relation(fields: [entrepriseId], references: [id], onDelete: Restrict)
+  articlesEnBase   Article[]           @relation("UniteBase")
+  conversions      ConversionArticle[]
+  mouvementsSaisis Mouvement[]
 
   @@unique([id, entrepriseId])
   @@unique([entrepriseId, nom])
@@ -333,8 +346,10 @@ model Motif {
   creeLe       DateTime  @default(now()) @map("cree_le") @db.Timestamptz(3)
   modifieLe    DateTime  @updatedAt @map("modifie_le") @db.Timestamptz(3)
 
-  entreprise Entreprise @relation(fields: [entrepriseId], references: [id], onDelete: Restrict)
+  entreprise Entreprise  @relation(fields: [entrepriseId], references: [id], onDelete: Restrict)
+  mouvements Mouvement[]
 
+  @@unique([id, entrepriseId])
   // Le même nom peut servir à deux types (ex. « Perte » en sortie et en ajustement).
   @@unique([entrepriseId, type, nom])
   @@map("motifs")
@@ -368,6 +383,10 @@ model Article {
   uniteBase   Unite               @relation("UniteBase", fields: [uniteBaseId, entrepriseId], references: [id, entrepriseId], onDelete: Restrict, onUpdate: Restrict)
   codesBarres CodeBarres[]
   conversions ConversionArticle[]
+  mouvements  Mouvement[]
+  soldes      Solde[]
+  cout        CoutArticle?
+  couches     CoucheCout[]
 
   @@unique([id, entrepriseId])
   @@unique([entrepriseId, sku])
@@ -411,4 +430,176 @@ model ConversionArticle {
   @@unique([articleId, uniteId])
   @@index([uniteId])
   @@map("conversions_articles")
+}
+
+// ── Mouvements (étape 5 de la phase 1) ─────────────────────────────────────
+// Le stock n'est jamais saisi : il est la somme des mouvements validés, qui ne se modifient jamais.
+
+enum TypeMouvement {
+  ENTREE
+  SORTIE
+  /// Correction d'un écart (casse, perte, comptage) : à la hausse ou à la baisse.
+  AJUSTEMENT
+  /// Quantité de départ d'un article à un emplacement, avant tout autre mouvement.
+  STOCK_INITIAL
+
+  @@map("type_mouvement")
+}
+
+/// Les mouvements en attente d'approbation viendront à l'étape 7.
+enum StatutMouvement {
+  VALIDE
+
+  @@map("statut_mouvement")
+}
+
+/// Un mouvement de stock, numéroté (MVT-2026-000123). Jamais modifié ni supprimé.
+model Mouvement {
+  id                  String          @id @default(uuid(7)) @db.Uuid
+  entrepriseId        String          @map("entreprise_id") @db.Uuid
+  numero              String          @db.VarChar(20)
+  type                TypeMouvement
+  statut              StatutMouvement @default(VALIDE)
+  articleId           String          @map("article_id") @db.Uuid
+  emplacementId       String          @map("emplacement_id") @db.Uuid
+  /// En unité de base, signée : + entre dans le stock, - en sort.
+  quantite            Decimal         @db.Decimal(14, 3)
+  /// Ce qui a été tapé (ex. 3 boîtes), avec le facteur de ce jour-là (1 boîte = 25 pièces).
+  quantiteSaisie      Decimal         @map("quantite_saisie") @db.Decimal(14, 3)
+  uniteSaisieId       String          @map("unite_saisie_id") @db.Uuid
+  facteurSaisie       Decimal         @map("facteur_saisie") @db.Decimal(14, 4)
+  /// Par unité de base, figé au moment du mouvement.
+  coutUnitaire        Decimal         @map("cout_unitaire") @db.Decimal(18, 6)
+  /// quantite × coutUnitaire, au cent (signée comme la quantité).
+  valeur              Decimal         @db.Decimal(14, 2)
+  /// Stock négatif comblé par une entrée : unités reprises × (coût de l'entrée - coût déjà compté).
+  ecartRegularisation Decimal         @default(0) @map("ecart_regularisation") @db.Decimal(14, 2)
+  motifId             String?         @map("motif_id") @db.Uuid
+  commentaire         String?         @db.VarChar(500)
+  auteurId            String          @map("auteur_id") @db.Uuid
+  creeLe              DateTime        @default(now()) @map("cree_le") @db.Timestamptz(3)
+
+  entreprise    Entreprise           @relation(fields: [entrepriseId], references: [id], onDelete: Restrict)
+  article       Article              @relation(fields: [articleId, entrepriseId], references: [id, entrepriseId], onDelete: Restrict, onUpdate: Restrict)
+  emplacement   Emplacement          @relation(fields: [emplacementId, entrepriseId], references: [id, entrepriseId], onDelete: Restrict, onUpdate: Restrict)
+  uniteSaisie   Unite                @relation(fields: [uniteSaisieId, entrepriseId], references: [id, entrepriseId], onDelete: Restrict, onUpdate: Restrict)
+  motif         Motif?               @relation(fields: [motifId, entrepriseId], references: [id, entrepriseId], onDelete: Restrict, onUpdate: Restrict)
+  auteur        Utilisateur          @relation(fields: [auteurId, entrepriseId], references: [id, entrepriseId], onDelete: Restrict, onUpdate: Restrict)
+  couche        CoucheCout?
+  consommations ConsommationCouche[]
+
+  @@unique([id, entrepriseId])
+  @@unique([entrepriseId, numero])
+  @@index([articleId, creeLe])
+  @@index([emplacementId])
+  @@index([entrepriseId, creeLe])
+  @@map("mouvements")
+}
+
+/// Quantité actuelle d'un article à un emplacement : une copie, toujours égale à la somme des mouvements validés.
+model Solde {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  entrepriseId  String   @map("entreprise_id") @db.Uuid
+  articleId     String   @map("article_id") @db.Uuid
+  emplacementId String   @map("emplacement_id") @db.Uuid
+  quantite      Decimal  @default(0) @db.Decimal(14, 3)
+  modifieLe     DateTime @updatedAt @map("modifie_le") @db.Timestamptz(3)
+
+  entreprise  Entreprise  @relation(fields: [entrepriseId], references: [id], onDelete: Restrict)
+  article     Article     @relation(fields: [articleId, entrepriseId], references: [id, entrepriseId], onDelete: Restrict, onUpdate: Restrict)
+  emplacement Emplacement @relation(fields: [emplacementId, entrepriseId], references: [id, entrepriseId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([articleId, emplacementId])
+  @@index([emplacementId])
+  @@map("soldes")
+}
+
+/// Coût actuel d'un article, un seul pour toute l'entreprise (coût moyen ; dernier coût d'entrée pour le PEPS).
+model CoutArticle {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  entrepriseId String   @map("entreprise_id") @db.Uuid
+  articleId    String   @map("article_id") @db.Uuid
+  coutMoyen    Decimal  @map("cout_moyen") @db.Decimal(18, 6)
+  dernierCout  Decimal  @map("dernier_cout") @db.Decimal(18, 6)
+  modifieLe    DateTime @updatedAt @map("modifie_le") @db.Timestamptz(3)
+
+  entreprise Entreprise @relation(fields: [entrepriseId], references: [id], onDelete: Restrict)
+  article    Article    @relation(fields: [articleId, entrepriseId], references: [id, entrepriseId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([articleId, entrepriseId])
+  @@map("couts_articles")
+}
+
+/// PEPS : une couche par entrée, avec sa quantité restante. Négative : des unités sorties sans stock, à combler.
+model CoucheCout {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  entrepriseId     String   @map("entreprise_id") @db.Uuid
+  articleId        String   @map("article_id") @db.Uuid
+  mouvementId      String   @map("mouvement_id") @db.Uuid
+  quantiteInitiale Decimal  @map("quantite_initiale") @db.Decimal(14, 3)
+  quantiteRestante Decimal  @map("quantite_restante") @db.Decimal(14, 3)
+  coutUnitaire     Decimal  @map("cout_unitaire") @db.Decimal(18, 6)
+  creeLe           DateTime @default(now()) @map("cree_le") @db.Timestamptz(3)
+
+  entreprise    Entreprise           @relation(fields: [entrepriseId], references: [id], onDelete: Restrict)
+  article       Article              @relation(fields: [articleId, entrepriseId], references: [id, entrepriseId], onDelete: Restrict, onUpdate: Restrict)
+  mouvement     Mouvement            @relation(fields: [mouvementId, entrepriseId], references: [id, entrepriseId], onDelete: Restrict, onUpdate: Restrict)
+  consommations ConsommationCouche[]
+
+  @@unique([id, entrepriseId])
+  @@unique([mouvementId, entrepriseId])
+  @@index([articleId, creeLe])
+  @@map("couches_couts")
+}
+
+/// PEPS : ce qu'un mouvement a pris (ou comblé) dans une couche, pour tout remettre à l'annulation (étape 6).
+model ConsommationCouche {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  entrepriseId String   @map("entreprise_id") @db.Uuid
+  mouvementId  String   @map("mouvement_id") @db.Uuid
+  coucheId     String   @map("couche_id") @db.Uuid
+  quantite     Decimal  @db.Decimal(14, 3)
+  coutUnitaire Decimal  @map("cout_unitaire") @db.Decimal(18, 6)
+  creeLe       DateTime @default(now()) @map("cree_le") @db.Timestamptz(3)
+
+  entreprise Entreprise @relation(fields: [entrepriseId], references: [id], onDelete: Restrict)
+  mouvement  Mouvement  @relation(fields: [mouvementId, entrepriseId], references: [id, entrepriseId], onDelete: Restrict, onUpdate: Restrict)
+  couche     CoucheCout @relation(fields: [coucheId, entrepriseId], references: [id, entrepriseId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([mouvementId])
+  @@index([coucheId])
+  @@map("consommations_couches")
+}
+
+/// Numéros sans trou : un compteur par entreprise, par type (MVT…) et par année (dans le fuseau de l'entreprise).
+model Compteur {
+  entrepriseId  String @map("entreprise_id") @db.Uuid
+  type          String @db.VarChar(10)
+  annee         Int    @db.SmallInt
+  dernierNumero Int    @map("dernier_numero")
+
+  entreprise Entreprise @relation(fields: [entrepriseId], references: [id], onDelete: Restrict)
+
+  @@id([entrepriseId, type, annee])
+  @@map("compteurs")
+}
+
+/// Idempotence : une clé déjà traitée renvoie le même résultat (réseau coupé, double clic). Gardée 7 jours.
+model RequeteTraitee {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  entrepriseId  String   @map("entreprise_id") @db.Uuid
+  cle           String   @db.Uuid
+  /// Empreinte (SHA-256) du contenu : même clé, autre contenu = refusé.
+  empreinte     String   @db.Char(64)
+  operation     String   @db.VarChar(50)
+  ressourceId   String   @map("ressource_id") @db.Uuid
+  utilisateurId String   @map("utilisateur_id") @db.Uuid
+  creeLe        DateTime @default(now()) @map("cree_le") @db.Timestamptz(3)
+
+  entreprise  Entreprise  @relation(fields: [entrepriseId], references: [id], onDelete: Restrict)
+  utilisateur Utilisateur @relation(fields: [utilisateurId, entrepriseId], references: [id, entrepriseId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([entrepriseId, cle])
+  @@index([entrepriseId, creeLe])
+  @@map("requetes_traitees")
 }
