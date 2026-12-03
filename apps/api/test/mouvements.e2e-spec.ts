@@ -956,4 +956,303 @@ describe('Mouvements, API (e2e)', () => {
       valeurApres: expect.objectContaining({ numero: m.numero, quantite: '2' }),
     });
   });
+
+  describe('lectures', () => {
+    const lire = (jeton: string, chemin: string) =>
+      request(app.getHttpServer())
+        .get(`/api/v1/${chemin}`)
+        .set(SANS_LIMITE)
+        .set('Cookie', `relnis_acces=${jeton}`);
+
+    it('liste du plus récent au plus ancien, filtrée par article, emplacement et type, par pages', async () => {
+      const article = await nouvelArticle('a');
+      const { entrepot, camion, vente } = listes.a;
+      const premier = await valider(acces.adminA, {
+        type: 'ENTREE',
+        articleId: article,
+        emplacementId: entrepot,
+        quantite: '10',
+        coutUnitaire: '1',
+      });
+      const deuxieme = await valider(acces.adminA, {
+        type: 'ENTREE',
+        articleId: article,
+        emplacementId: camion,
+        quantite: '5',
+        coutUnitaire: '1',
+      });
+      const troisieme = await valider(acces.adminA, {
+        type: 'SORTIE',
+        articleId: article,
+        emplacementId: entrepot,
+        quantite: '2',
+        motifId: vente,
+      });
+      const ids = (corps: { mouvements: Mouvement[] }) =>
+        corps.mouvements.map((m) => m.id);
+
+      const tous = (
+        await lire(acces.employeA, `mouvements?articleId=${article}`).expect(
+          200,
+        )
+      ).body;
+      expect(tous.total).toBe(3);
+      expect(ids(tous)).toEqual([troisieme.id, deuxieme.id, premier.id]);
+      expect(
+        ids(
+          (
+            await lire(
+              acces.employeA,
+              `mouvements?articleId=${article}&emplacementId=${camion}`,
+            )
+          ).body,
+        ),
+      ).toEqual([deuxieme.id]);
+      expect(
+        ids(
+          (
+            await lire(
+              acces.employeA,
+              `mouvements?articleId=${article}&type=SORTIE`,
+            )
+          ).body,
+        ),
+      ).toEqual([troisieme.id]);
+    });
+
+    it('filtre par jours, comptés dans le fuseau de l’entreprise', async () => {
+      const article = await nouvelArticle('a');
+      const m = await valider(acces.adminA, {
+        type: 'ENTREE',
+        articleId: article,
+        emplacementId: listes.a.entrepot,
+        quantite: '1',
+        coutUnitaire: '1',
+      });
+      const aujourdhui = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Toronto',
+      }).format(new Date());
+      const hier = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'America/Toronto',
+      }).format(Date.now() - 86_400_000);
+      const liste = async (filtres: string) =>
+        (
+          (
+            await lire(
+              acces.adminA,
+              `mouvements?articleId=${article}&${filtres}`,
+            ).expect(200)
+          ).body as { mouvements: Mouvement[] }
+        ).mouvements.map((x) => x.id);
+
+      expect(await liste(`du=${aujourdhui}&au=${aujourdhui}`)).toEqual([m.id]);
+      expect(await liste(`au=${hier}`)).toEqual([]);
+      await lire(acces.adminA, 'mouvements?du=2026-13-01').expect(400);
+    });
+
+    it.each([
+      ['parPage=30', 'parPage'],
+      ['page=0', 'page'],
+      ['type=AUTRE', 'type'],
+      ['du=abc', 'du'],
+      ['du=2026-02-31', 'du'],
+      ['du=2026-12-10&au=2026-12-01', 'au'],
+      ['articleId=pas-un-uuid', 'articleId'],
+      ['inconnu=1', 'inconnu'],
+    ])('liste : refuse %s (400)', async (parametres, champ) => {
+      const res = await lire(acces.adminA, `mouvements?${parametres}`).expect(
+        400,
+      );
+      expect(Object.keys(res.body.details.champs)).toEqual([champ]);
+    });
+
+    it('la liste d’une autre entreprise ne montre aucun de nos mouvements', async () => {
+      const article = await nouvelArticle('a');
+      const m = await valider(acces.adminA, {
+        type: 'ENTREE',
+        articleId: article,
+        emplacementId: listes.a.entrepot,
+        quantite: '1',
+        coutUnitaire: '1',
+      });
+
+      const vusParB = (
+        await lire(acces.adminB, 'mouvements?parPage=100').expect(200)
+      ).body as { mouvements: Mouvement[] };
+      expect(vusParB.mouvements.some((x) => x.id === m.id)).toBe(false);
+      const filtresParNotreArticle = (
+        await lire(acces.adminB, `mouvements?articleId=${article}`).expect(200)
+      ).body;
+      expect(filtresParNotreArticle).toMatchObject({
+        mouvements: [],
+        total: 0,
+      });
+    });
+
+    it('un mouvement : coûts pour qui les voit seulement ; d’une autre entreprise : 404', async () => {
+      const article = await nouvelArticle('a');
+      const m = await valider(acces.adminA, {
+        type: 'ENTREE',
+        articleId: article,
+        emplacementId: listes.a.entrepot,
+        quantite: '2',
+        coutUnitaire: '3',
+      });
+
+      expect(
+        (await lire(acces.adminA, `mouvements/${m.id}`).expect(200)).body,
+      ).toMatchObject({ numero: m.numero, valeur: '6.00' });
+      const vuParEmploye = (
+        await lire(acces.employeA, `mouvements/${m.id}`).expect(200)
+      ).body;
+      expect(vuParEmploye).not.toHaveProperty('coutUnitaire');
+      expect(vuParEmploye).not.toHaveProperty('valeur');
+      const liste = (
+        await lire(acces.employeA, `mouvements?articleId=${article}`)
+      ).body as { mouvements: Mouvement[] };
+      expect(liste.mouvements[0]).not.toHaveProperty('valeur');
+      await lire(acces.adminB, `mouvements/${m.id}`).expect(404);
+    });
+
+    it('stock d’un article : par emplacement et au total ; coût et valeur seulement avec couts.voir', async () => {
+      const article = await nouvelArticle('a');
+      const { entrepot, camion } = listes.a;
+      await valider(acces.adminA, {
+        type: 'ENTREE',
+        articleId: article,
+        emplacementId: entrepot,
+        quantite: '10',
+        coutUnitaire: '2',
+      });
+      await valider(acces.adminA, {
+        type: 'ENTREE',
+        articleId: article,
+        emplacementId: camion,
+        quantite: '5',
+        coutUnitaire: '2',
+      });
+
+      const stock = (
+        await lire(acces.comptableA, `articles/${article}/stock`).expect(200)
+      ).body;
+      expect(stock).toMatchObject({
+        total: '15',
+        coutUnitaire: '2',
+        valeur: '30.00',
+      });
+      expect(stock.emplacements).toEqual([
+        {
+          emplacement: { id: camion, nom: 'Camion', archive: false },
+          quantite: '5',
+          valeur: '10.00',
+        },
+        {
+          emplacement: { id: entrepot, nom: 'Entrepôt', archive: false },
+          quantite: '10',
+          valeur: '20.00',
+        },
+      ]);
+      const vuParEmploye = (
+        await lire(acces.employeA, `articles/${article}/stock`).expect(200)
+      ).body;
+      expect(vuParEmploye).not.toHaveProperty('valeur');
+      expect(vuParEmploye.emplacements[0]).not.toHaveProperty('valeur');
+      await lire(acces.adminB, `articles/${article}/stock`).expect(404);
+    });
+
+    it('PEPS : la valeur du stock est celle des couches restantes', async () => {
+      const article = await nouvelArticle('p');
+      const { entrepot, vente } = listes.p;
+      await valider(acces.adminP, {
+        type: 'ENTREE',
+        articleId: article,
+        emplacementId: entrepot,
+        quantite: '2',
+        coutUnitaire: '10',
+      });
+      await valider(acces.adminP, {
+        type: 'ENTREE',
+        articleId: article,
+        emplacementId: entrepot,
+        quantite: '2',
+        coutUnitaire: '20',
+      });
+      await valider(acces.adminP, {
+        type: 'SORTIE',
+        articleId: article,
+        emplacementId: entrepot,
+        quantite: '1',
+        motifId: vente,
+      });
+
+      // Restent 1 à 10 $ et 2 à 20 $ : 50 $ pour 3 pièces.
+      expect(
+        (await lire(acces.adminP, `articles/${article}/stock`).expect(200))
+          .body,
+      ).toMatchObject({ total: '3', valeur: '50.00' });
+    });
+
+    it('liste des articles : le stock total, et le filtre « stock bas » (total sous le seuil)', async () => {
+      const bas = await nouvelArticle('b');
+      const assez = await nouvelArticle('b');
+      await proprietaire.article.updateMany({
+        where: { id: { in: [bas, assez] } },
+        data: { seuilAlerte: 10 },
+      });
+      const { entrepot, camion } = listes.b;
+      // 6 + 6 = 12 au total : au-dessus du seuil, même si chaque emplacement est en dessous.
+      for (const emplacement of [entrepot, camion]) {
+        await valider(acces.adminB, {
+          type: 'ENTREE',
+          articleId: assez,
+          emplacementId: emplacement,
+          quantite: '6',
+          coutUnitaire: '1',
+        });
+      }
+      await valider(acces.adminB, {
+        type: 'ENTREE',
+        articleId: bas,
+        emplacementId: entrepot,
+        quantite: '4',
+        coutUnitaire: '1',
+      });
+
+      const page = (
+        await lire(acces.adminB, 'articles?parPage=100').expect(200)
+      ).body as {
+        articles: { id: string; stock: string; stockBas: boolean }[];
+      };
+      expect(page.articles.find((a) => a.id === assez)).toMatchObject({
+        stock: '12',
+        stockBas: false,
+      });
+      expect(page.articles.find((a) => a.id === bas)).toMatchObject({
+        stock: '4',
+        stockBas: true,
+      });
+      const filtres = (
+        await lire(acces.adminB, 'articles?stockBas=true&parPage=100').expect(
+          200,
+        )
+      ).body as { articles: { id: string }[] };
+      expect(filtres.articles.map((a) => a.id)).toContain(bas);
+      expect(filtres.articles.map((a) => a.id)).not.toContain(assez);
+    });
+
+    it('paramètres de l’entreprise : verrouille vaut true dès qu’un mouvement existe', async () => {
+      // B a déjà des mouvements (tests précédents ou celui-ci).
+      const article = await nouvelArticle('b');
+      await valider(acces.adminB, {
+        type: 'ENTREE',
+        articleId: article,
+        emplacementId: listes.b.entrepot,
+        quantite: '1',
+        coutUnitaire: '1',
+      });
+      expect(
+        (await lire(acces.adminB, 'entreprise').expect(200)).body.verrouille,
+      ).toBe(true);
+    });
+  });
 });

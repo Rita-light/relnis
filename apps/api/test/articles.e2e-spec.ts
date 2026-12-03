@@ -749,6 +749,8 @@ describe('Articles, API (e2e)', () => {
           uniteBase: { id: piece, nom: 'Pièce', symbole: 'pc' },
           prixVente: '1.50',
           archive: false,
+          stock: '0', // aucun mouvement encore
+          stockBas: false,
         },
       ]);
       // Une catégorie principale : sans parent. La fiche donne la même catégorie principale.

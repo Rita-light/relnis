@@ -1,8 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import type { UtilisateurConnecte } from '../auth/session.js';
 import { ErreurApi } from '../commun/erreur-api.js';
-import { montantTexte } from '../commun/montants.js';
-import { nombreTexte } from '../commun/quantites.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { TypeMouvement } from '../generated/prisma/enums.js';
 import { enregistrerAuJournal, type Provenance } from '../journal/journal.js';
@@ -11,6 +9,7 @@ import { PermissionsService } from '../permissions/permissions.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { verrouiller } from '../prisma/verrou.js';
 import { CreerMouvementDto } from './dto/creer-mouvement.dto.js';
+import { FICHE, presenter } from './fiche.js';
 import { cleDejaTraitee, empreinte } from './idempotence.js';
 import { anneeDans, prochainNumero } from './numerotation.js';
 import {
@@ -85,55 +84,6 @@ const refus = (
   message: string,
   details?: Record<string, unknown>,
 ) => new ErreurApi(statut, code, message, details);
-
-/** Ce que renvoie un mouvement. */
-const FICHE = {
-  id: true,
-  numero: true,
-  type: true,
-  statut: true,
-  quantite: true,
-  quantiteSaisie: true,
-  facteurSaisie: true,
-  coutUnitaire: true,
-  valeur: true,
-  ecartRegularisation: true,
-  commentaire: true,
-  creeLe: true,
-  article: {
-    select: {
-      id: true,
-      sku: true,
-      nom: true,
-      uniteBase: { select: { symbole: true } },
-    },
-  },
-  emplacement: { select: { id: true, nom: true } },
-  uniteSaisie: { select: { id: true, nom: true, symbole: true } },
-  motif: { select: { id: true, nom: true } },
-  auteur: { select: { id: true, prenom: true, nom: true } },
-} satisfies Prisma.MouvementSelect;
-
-/** Nombres en texte ; coûts et valeurs seulement pour qui peut les voir (absents, pas masqués). */
-const presenter = (
-  {
-    coutUnitaire,
-    valeur,
-    ecartRegularisation,
-    ...m
-  }: Prisma.MouvementGetPayload<{ select: typeof FICHE }>,
-  voirCouts: boolean,
-) => ({
-  ...m,
-  quantite: nombreTexte(m.quantite),
-  quantiteSaisie: nombreTexte(m.quantiteSaisie),
-  facteurSaisie: nombreTexte(m.facteurSaisie),
-  ...(voirCouts && {
-    coutUnitaire: nombreTexte(coutUnitaire),
-    valeur: montantTexte(valeur),
-    ecartRegularisation: montantTexte(ecartRegularisation),
-  }),
-});
 
 /** Mouvements de stock : tout se fait dans la transaction de l'entreprise (RLS), journal compris. */
 @Injectable()

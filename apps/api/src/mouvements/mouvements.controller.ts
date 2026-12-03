@@ -1,10 +1,22 @@
-import { Body, Controller, Headers, HttpStatus, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCookieAuth,
   ApiCreatedResponse,
   ApiHeader,
+  ApiNotFoundResponse,
+  ApiOkResponse,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
@@ -15,6 +27,8 @@ import { ErreurApi } from '../commun/erreur-api.js';
 import { type Provenance, ProvenanceRequete } from '../journal/journal.js';
 import { Permission } from '../permissions/garde-permission.js';
 import { CreerMouvementDto } from './dto/creer-mouvement.dto.js';
+import { ListerMouvementsDto } from './dto/lister-mouvements.dto.js';
+import { LectureMouvementsService } from './lecture-mouvements.service.js';
 import { MouvementsService } from './mouvements.service.js';
 
 /** Routes /api/v1/mouvements : entrées, sorties, ajustements, stock initial. */
@@ -23,7 +37,36 @@ import { MouvementsService } from './mouvements.service.js';
 @ApiUnauthorizedResponse({ description: 'NON_AUTHENTIFIE' })
 @Controller('mouvements')
 export class MouvementsController {
-  constructor(private readonly mouvements: MouvementsService) {}
+  constructor(
+    private readonly mouvements: MouvementsService,
+    private readonly lecture: LectureMouvementsService,
+  ) {}
+
+  @Get()
+  @Permission('stock.voir')
+  @ApiOkResponse({
+    description:
+      '{ mouvements, total, page, parPage } : du plus récent au plus ancien',
+  })
+  lister(
+    @UtilisateurCourant() utilisateur: UtilisateurConnecte,
+    @Query() filtres: ListerMouvementsDto,
+  ) {
+    return this.lecture.lister(utilisateur, filtres);
+  }
+
+  @Get(':id')
+  @Permission('stock.voir')
+  @ApiOkResponse({
+    description: 'Un mouvement (coûts seulement avec couts.voir)',
+  })
+  @ApiNotFoundResponse({ description: 'INTROUVABLE' })
+  lire(
+    @UtilisateurCourant() utilisateur: UtilisateurConnecte,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.lecture.lire(utilisateur, id);
+  }
 
   // Ajustement : mouvements.ajuster en plus ; stock initial : articles.gerer (vérifiés par le service).
   @Post()

@@ -13,9 +13,9 @@ import {
   ValidateBy,
   type ValidationArguments,
 } from 'class-validator';
+import { PAR_PAGE } from '../../commun/pagination.js';
 import { booleenDeRequete, texteOuNull } from '../../commun/transformations.js';
 
-export const PAR_PAGE = [25, 50, 100] as const;
 export const TRIS = ['nom', 'sku'] as const;
 export const ORDRES = ['asc', 'desc'] as const;
 
@@ -88,6 +88,16 @@ export class ListerArticlesDto {
   @IsBoolean()
   @SansCategorieId()
   sansCategorie: boolean = false;
+
+  @ApiPropertyOptional({
+    default: false,
+    description:
+      'true : seulement les articles dont le stock total est sous leur seuil d’alerte',
+  })
+  @IsOptional()
+  @Transform(booleenDeRequete)
+  @IsBoolean()
+  stockBas: boolean = false;
 
   @ApiPropertyOptional({
     default: false,

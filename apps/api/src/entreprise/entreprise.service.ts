@@ -22,14 +22,18 @@ const PARAMETRES = {
   stockNegatifAutorise: true,
   finExerciceMois: true,
   finExerciceJour: true,
+  // Un seul suffit : méthode de coût et devise sont verrouillées dès le premier mouvement.
+  mouvements: { select: { id: true }, take: 1 },
 } satisfies Prisma.EntrepriseSelect;
 
-/** Les paramètres tels que l'API les envoie : le seuil en texte (ex. « 100.00 »). */
-const presenter = (
-  entreprise: Prisma.EntrepriseGetPayload<{ select: typeof PARAMETRES }>,
-) => ({
+/** Les paramètres tels que l'API les envoie : le seuil en texte (ex. « 100.00 ») ; verrouille : des mouvements existent. */
+const presenter = ({
+  mouvements,
+  ...entreprise
+}: Prisma.EntrepriseGetPayload<{ select: typeof PARAMETRES }>) => ({
   ...entreprise,
   seuilApprobation: montantTexte(entreprise.seuilApprobation),
+  verrouille: mouvements.length > 0,
 });
 
 /** Paramètres de l'entreprise de la personne connectée (le RLS cache les autres). */

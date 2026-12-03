@@ -8,6 +8,9 @@ const ORDRE = new Intl.Collator(LANGUE, { numeric: true });
 // Même nom à la casse près (« Camion » = « camion ») ; les accents comptent (« Pâte » ≠ « Pate »).
 const COMPARAISON = new Intl.Collator(LANGUE, { sensitivity: 'accent' });
 
+/** Comparaison de deux noms dans l'ordre alphabétique (pour un tri). */
+export const comparerNoms = (a: string, b: string) => ORDRE.compare(a, b);
+
 /** Deux noms identiques aux majuscules près. */
 export const memeNom = (a: string, b: string) =>
   COMPARAISON.compare(a, b) === 0;
