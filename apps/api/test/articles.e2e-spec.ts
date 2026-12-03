@@ -687,6 +687,20 @@ describe('Articles, API (e2e)', () => {
       );
     });
 
+    it('code-barres exact (douchette) : jamais par ressemblance ni aux majuscules près', async () => {
+      const chercher = async (code: string) =>
+        noms(await lister(`?codeBarres=${encodeURIComponent(code)}`));
+
+      expect(await chercher('EAN-0042')).toEqual(['Écrou']);
+      expect(await chercher('EAN-004')).toEqual([]); // un morceau ne suffit pas
+      expect(await chercher('ean-0042')).toEqual([]);
+      await appeler(
+        'get',
+        'articles?codeBarres=12%2034',
+        acces.employeC,
+      ).expect(400);
+    });
+
     it('% et _ sont cherchés tels quels, pas comme jokers', async () => {
       expect((await lister('?recherche=%25')).total).toBe(0);
       expect((await lister('?recherche=_')).total).toBe(0);

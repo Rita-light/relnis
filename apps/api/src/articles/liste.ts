@@ -39,6 +39,11 @@ export const chercherArticles = async (
 ) => {
   const conditions: Prisma.Sql[] = [];
   if (!filtres.archives) conditions.push(Prisma.sql`a.archive = false`);
+  if (filtres.codeBarres) {
+    conditions.push(Prisma.sql`EXISTS (
+      SELECT 1 FROM codes_barres cb WHERE cb.article_id = a.id AND cb.code = ${filtres.codeBarres}
+    )`);
+  }
   if (filtres.recherche) {
     // Sans index pour l'instant : unaccent n'est pas indexable tel quel, et quelques milliers
     // d'articles se parcourent en quelques millisecondes. Si les volumes grandissent : pg_trgm.

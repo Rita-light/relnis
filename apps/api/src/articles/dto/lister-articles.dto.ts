@@ -7,6 +7,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
@@ -14,7 +15,12 @@ import {
   type ValidationArguments,
 } from 'class-validator';
 import { PAR_PAGE } from '../../commun/pagination.js';
-import { booleenDeRequete, texteOuNull } from '../../commun/transformations.js';
+import {
+  booleenDeRequete,
+  sansEspacesAutour,
+  texteOuNull,
+} from '../../commun/transformations.js';
+import { FORMAT_CODE_BARRES } from './article.dto.js';
 
 export const TRIS = ['nom', 'sku'] as const;
 export const ORDRES = ['asc', 'desc'] as const;
@@ -69,6 +75,18 @@ export class ListerArticlesDto {
   @IsString()
   @MaxLength(100)
   recherche?: string | null;
+
+  // Pour une douchette : un code scanné ne doit jamais choisir un article par ressemblance.
+  @ApiPropertyOptional({
+    example: '0629999000011',
+    description:
+      'Code-barres exact (majuscules comprises) : au plus un article',
+  })
+  @IsOptional()
+  @Transform(sansEspacesAutour)
+  @IsString()
+  @Matches(FORMAT_CODE_BARRES)
+  codeBarres?: string;
 
   @ApiPropertyOptional({
     format: 'uuid',
