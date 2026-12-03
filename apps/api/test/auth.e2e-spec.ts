@@ -441,6 +441,7 @@ describe('Authentification (e2e)', () => {
       expect(res.body.entreprise).toMatchObject({
         nom: 'Plomberie Test',
         devise: 'CAD',
+        fuseauHoraire: 'America/Toronto',
       });
       expect(res.body).not.toHaveProperty('motDePasseHache');
     });

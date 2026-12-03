@@ -578,8 +578,10 @@ export class AuthService {
           role: true,
           langue: true,
           theme: true,
-          // La devise : pour afficher les montants partout (ex. « 1,50 $ »).
-          entreprise: { select: { id: true, nom: true, devise: true } },
+          // Devise et fuseau : pour afficher les montants et les heures comme l'entreprise.
+          entreprise: {
+            select: { id: true, nom: true, devise: true, fuseauHoraire: true },
+          },
         },
       }),
     );
