@@ -38,7 +38,7 @@ const ApresDu = () =>
     validator: {
       validate: (au: unknown, args?: ValidationArguments) => {
         const { du } = (args?.object ?? {}) as ListerMouvementsDto;
-        return true;
+        return du === undefined || typeof au !== 'string' || au >= du;
       },
     },
   });
