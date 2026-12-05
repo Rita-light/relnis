@@ -98,6 +98,7 @@
     "CATEGORIE_INVALIDE": "Cette catégorie n'existe plus ou est archivée.",
     "UNITE_INVALIDE": "Cette unité n'existe plus ou est archivée.",
     "CONVERSION_INVALIDE": "Cette unité ne peut pas servir d'unité secondaire (archivée, ou c'est l'unité de base).",
+    "VALORISATION_VERROUILLEE": "Un mouvement vient d'être enregistré : la devise et la méthode de coût ne peuvent plus changer. Vos autres changements sont gardés ; enregistrez de nouveau.",
     "ENVOI_EN_COURS": "Un envoi est déjà en cours pour cette adresse. Réessayez dans un instant.",
     "COURRIEL_NON_ENVOYE": "Le courriel n'a pas pu être envoyé. Rien n'a changé : réessayez.",
     "INVITATION_MODIFIEE": "L'invitation a changé pendant l'envoi (annulée, renvoyée ou acceptée). Rien n'a été enregistré.",
@@ -262,9 +263,11 @@
       "categorieChoisie": "Catégorie choisie",
       "categoriesIndisponibles": "Catégories indisponibles pour l'instant.",
       "afficherArchives": "Afficher les articles archivés",
+      "stock": "Stock",
+      "stockBas": "Stock bas",
+      "stockBasSeulement": "Stock bas seulement",
       "sku": "SKU",
       "nom": "Nom",
-      "unite": "Unité",
       "prixVente": "Prix de vente",
       "sansPrix": "Aucun prix",
       "archive": "Archivé",
@@ -352,6 +355,29 @@
       "facteurInvalide": "Un nombre plus grand que 0, 4 décimales au plus.",
       "enregistrer": "Enregistrer",
       "annuler": "Annuler"
+    },
+    "stock": {
+      "titre": "Stock",
+      "seuil": "Seuil d'alerte : {{quantite}}",
+      "cout": "Coût unitaire moyen : {{cout}} · Valeur : {{valeur}}",
+      "aucun": "Aucun stock pour l'instant.",
+      "emplacement": "Emplacement",
+      "quantite": "Quantité",
+      "valeur": "Valeur",
+      "emplacementArchive": "{{nom}} (archivé)",
+      "tous": "Afficher tous les emplacements ({{nombre}} vides ou archivés)"
+    },
+    "mouvements": {
+      "titre": "Derniers mouvements",
+      "aucun": "Aucun mouvement pour l'instant."
+    }
+  },
+  "mouvements": {
+    "types": {
+      "ENTREE": "Entrée",
+      "SORTIE": "Sortie",
+      "AJUSTEMENT": "Ajustement",
+      "STOCK_INITIAL": "Stock initial"
     }
   },
   "parametres": {
@@ -517,6 +543,7 @@
         "PEPS": "Premier entré, premier sorti (PEPS)"
       },
       "methodeAide": "Coût moyen : chaque article a le coût moyen de ses achats. PEPS : les achats les plus anciens sortent en premier.",
+      "verrouillees": "Verrouillées : des mouvements existent. Elles ne changent plus, pour que les coûts restent justes.",
       "seuil": "Seuil d'approbation",
       "seuilAide": "En {{devise}}. Au-delà de ce montant, un mouvement fait par un employé attend l'approbation d'un gestionnaire.",
       "seuilInvalide": "Entrez un montant de 0 ou plus, avec au plus 2 décimales (ex. 250 ou 250,50).",

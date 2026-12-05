@@ -9,6 +9,7 @@ import {
   Package,
   Plus,
   Search,
+  TriangleAlert,
 } from 'lucide-react'
 import { cn } from 'cn'
 import { useTranslation } from 'react-i18next'
@@ -21,7 +22,7 @@ import { SelectNatif } from '@/shared/components/select-natif'
 import { TitrePage } from '@/shared/components/titre-page'
 import { REFLET, VERRE } from '@/shared/lib/effets'
 import { useLecture } from '@/shared/lib/lecture'
-import { formaterPrix } from '@/shared/lib/montants'
+import { formaterPrix, formaterQuantite } from '@/shared/lib/montants'
 import { usePanneau } from '@/shared/lib/panneau'
 import { Button } from '@/shared/ui/button'
 import { Checkbox } from '@/shared/ui/checkbox'
@@ -225,6 +226,16 @@ export function ListeArticles() {
               {t('articles.liste.afficherArchives')}
             </label>
           </div>
+          <div className="flex h-8 items-center gap-2">
+            <Checkbox
+              id="stock-bas-articles"
+              checked={filtres.stockBas}
+              onCheckedChange={(coche) => changer({ stockBas: coche })}
+            />
+            <label htmlFor="stock-bas-articles" className="text-sm">
+              {t('articles.liste.stockBasSeulement')}
+            </label>
+          </div>
         </div>
 
         {!donnees ? (
@@ -234,7 +245,10 @@ export function ListeArticles() {
             <Package aria-hidden="true" className="size-8 text-primary/60" />
             <p role="status">{t(filtreActif(filtres) ? 'articles.liste.aucunResultat' : 'articles.liste.vide')}</p>
             {filtreActif(filtres) && (
-              <Button variant="outline" onClick={() => changer({ recherche: '', categorie: '', archives: false })}>
+              <Button
+                variant="outline"
+                onClick={() => changer({ recherche: '', categorie: '', archives: false, stockBas: false })}
+              >
                 {t('articles.liste.effacerFiltres')}
               </Button>
             )}
@@ -258,8 +272,8 @@ export function ListeArticles() {
                     <th scope="col" className="hidden py-2 pr-3 font-medium sm:table-cell">
                       {t('articles.liste.categorie')}
                     </th>
-                    <th scope="col" className="hidden py-2 pr-3 font-medium sm:table-cell">
-                      {t('articles.liste.unite')}
+                    <th scope="col" className="py-2 pr-3 text-right font-medium">
+                      {t('articles.liste.stock')}
                     </th>
                     <th scope="col" className="py-2 text-right font-medium">
                       {t('articles.liste.prixVente')}
@@ -301,7 +315,17 @@ export function ListeArticles() {
                           <Vide texte={t('articles.liste.sansCategorie')} />
                         )}
                       </td>
-                      <td className="hidden py-2 pr-3 sm:table-cell">{article.uniteBase.nom}</td>
+                      <td className="py-2 pr-3 text-right whitespace-nowrap tabular-nums">
+                        <span className="inline-flex items-center justify-end gap-2">
+                          {article.stockBas && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-alerte px-2 py-0.5 text-xs text-alerte-foreground">
+                              <TriangleAlert aria-hidden="true" className="size-3" />
+                              {t('articles.liste.stockBas')}
+                            </span>
+                          )}
+                          {`${formaterQuantite(article.stock, langue)} ${article.uniteBase.symbole}`}
+                        </span>
+                      </td>
                       <td className="py-2 text-right whitespace-nowrap tabular-nums">
                         {article.prixVente ? (
                           formaterPrix(article.prixVente, devise, langue)

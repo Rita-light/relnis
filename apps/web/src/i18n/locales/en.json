@@ -98,6 +98,7 @@
     "CATEGORIE_INVALIDE": "This category no longer exists or is archived.",
     "UNITE_INVALIDE": "This unit no longer exists or is archived.",
     "CONVERSION_INVALIDE": "This unit can't be a secondary unit (archived, or it's the base unit).",
+    "VALORISATION_VERROUILLEE": "A movement was just recorded: the currency and costing method can no longer change. Your other changes are kept; save again.",
     "ENVOI_EN_COURS": "An email is already being sent to this address. Try again in a moment.",
     "COURRIEL_NON_ENVOYE": "The email could not be sent. Nothing changed: try again.",
     "INVITATION_MODIFIEE": "The invitation changed while it was being sent (cancelled, resent or accepted). Nothing was saved.",
@@ -262,9 +263,11 @@
       "categorieChoisie": "Selected category",
       "categoriesIndisponibles": "Categories unavailable right now.",
       "afficherArchives": "Show archived items",
+      "stock": "Stock",
+      "stockBas": "Low stock",
+      "stockBasSeulement": "Low stock only",
       "sku": "SKU",
       "nom": "Name",
-      "unite": "Unit",
       "prixVente": "Selling price",
       "sansPrix": "No price",
       "archive": "Archived",
@@ -352,6 +355,29 @@
       "facteurInvalide": "A number greater than 0, 4 decimals at most.",
       "enregistrer": "Save",
       "annuler": "Cancel"
+    },
+    "stock": {
+      "titre": "Stock",
+      "seuil": "Alert threshold: {{quantite}}",
+      "cout": "Average unit cost: {{cout}} · Value: {{valeur}}",
+      "aucun": "No stock yet.",
+      "emplacement": "Location",
+      "quantite": "Quantity",
+      "valeur": "Value",
+      "emplacementArchive": "{{nom}} (archived)",
+      "tous": "Show all locations ({{nombre}} empty or archived)"
+    },
+    "mouvements": {
+      "titre": "Latest movements",
+      "aucun": "No movement yet."
+    }
+  },
+  "mouvements": {
+    "types": {
+      "ENTREE": "Receipt",
+      "SORTIE": "Issue",
+      "AJUSTEMENT": "Adjustment",
+      "STOCK_INITIAL": "Opening stock"
     }
   },
   "parametres": {
@@ -517,6 +543,7 @@
         "PEPS": "First in, first out (FIFO)"
       },
       "methodeAide": "Average cost: each item has the average cost of its purchases. FIFO: the oldest purchases go out first.",
+      "verrouillees": "Locked: movements exist. They no longer change, so costs stay accurate.",
       "seuil": "Approval threshold",
       "seuilAide": "In {{devise}}. Above this amount, a movement made by an employee waits for a manager's approval.",
       "seuilInvalide": "Enter an amount of 0 or more, with at most 2 decimals (e.g. 250 or 250.50).",

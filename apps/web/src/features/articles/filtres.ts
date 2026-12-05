@@ -9,6 +9,8 @@ export interface Filtres {
   /** '' : toutes ; 'aucune' : sans catégorie ; sinon l'identifiant d'une catégorie. */
   categorie: string
   archives: boolean
+  /** Seulement les articles dont le stock total est sous leur seuil. */
+  stockBas: boolean
   tri: 'nom' | 'sku'
   ordre: 'asc' | 'desc'
   page: number
@@ -19,6 +21,7 @@ export const FILTRES_PAR_DEFAUT: Filtres = {
   recherche: '',
   categorie: '',
   archives: false,
+  stockBas: false,
   tri: 'nom',
   ordre: 'asc',
   page: 1,
@@ -38,6 +41,7 @@ export function lireFiltres(parametres: URLSearchParams): Filtres {
     recherche: (parametres.get('recherche') ?? '').trim().slice(0, RECHERCHE_MAX),
     categorie: categorie === 'aucune' || UUID.test(categorie) ? categorie : '',
     archives: parametres.get('archives') === 'true',
+    stockBas: parametres.get('stockBas') === 'true',
     tri: parametres.get('tri') === 'sku' ? 'sku' : 'nom',
     ordre: parametres.get('ordre') === 'desc' ? 'desc' : 'asc',
     page: Number.isInteger(page) && page >= 1 && page <= 100_000 ? page : 1,
@@ -66,9 +70,10 @@ export function cheminApi(filtres: Filtres): string {
   if (filtres.categorie === 'aucune') parametres.set('sansCategorie', 'true')
   else if (filtres.categorie) parametres.set('categorieId', filtres.categorie)
   if (filtres.archives) parametres.set('archives', 'true')
+  if (filtres.stockBas) parametres.set('stockBas', 'true')
   return `/articles?${parametres.toString()}`
 }
 
 /** Un filtre qui réduit la liste est actif (le tri et la taille de page n'en sont pas). */
 export const filtreActif = (filtres: Filtres) =>
-  filtres.recherche !== '' || filtres.categorie !== '' || filtres.archives
+  filtres.recherche !== '' || filtres.categorie !== '' || filtres.archives || filtres.stockBas

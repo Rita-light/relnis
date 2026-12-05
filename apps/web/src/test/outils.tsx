@@ -35,7 +35,7 @@ export const MARIE: Utilisateur = {
   role: 'ADMINISTRATEUR',
   langue: 'fr',
   theme: 'SYSTEME',
-  entreprise: { id: 'e-1', nom: 'Plomberie Tremblay', devise: 'CAD' },
+  entreprise: { id: 'e-1', nom: 'Plomberie Tremblay', devise: 'CAD', fuseauHoraire: 'America/Toronto' },
   permissions: ['stock.voir', 'articles.gerer', 'utilisateurs.gerer', 'entreprise.parametrer'], // un extrait
 }
 

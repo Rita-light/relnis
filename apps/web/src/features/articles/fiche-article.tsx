@@ -16,6 +16,7 @@ import { usePanneau } from '@/shared/lib/panneau'
 import { Button } from '@/shared/ui/button'
 import { cheminCategorie } from './categories'
 import { PanneauArticle } from './panneau-article'
+import { CarteStock, DerniersMouvements } from './stock-article'
 import type { EtatNavigation, FicheArticle as Fiche } from './types'
 
 /** Une ligne « intitulé : valeur » de la fiche. */
@@ -179,6 +180,9 @@ function Fiche({ id }: { id: string }) {
           {t('articles.fiche.dates', { cree: date(article.creeLe), modifie: date(article.modifieLe) })}
         </p>
       </Carte>
+
+      <CarteStock articleId={article.id} symbole={article.uniteBase.symbole} />
+      <DerniersMouvements articleId={article.id} symbole={article.uniteBase.symbole} />
 
       <Carte titre={t('articles.fiche.codesBarres')} icone={Barcode}>
         {article.codesBarres.length === 0 ? (

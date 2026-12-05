@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import { afficherApp, MARIE, repondre, simulerApi } from '@/test/outils'
-import type { FicheArticle, PageArticles } from './types'
+import type { FicheArticle, MouvementRecent, PageArticles, StockArticle } from './types'
 
 const PIECE = { id: 'u-1', nom: 'Pièce', symbole: 'pc', archive: false }
 const BOITE = { id: 'u-2', nom: 'Boîte', symbole: 'bte', archive: false }
@@ -29,6 +29,8 @@ const PAGE: PageArticles = {
       uniteBase: PIECE,
       prixVente: FICHE.prixVente,
       archive: false,
+      stock: '0',
+      stockBas: false,
     },
   ],
   total: 1,
@@ -37,6 +39,36 @@ const PAGE: PageArticles = {
 }
 
 /** Fausse API : la fiche (modifiable en mémoire par PATCH), la liste, les listes de base. */
+/** Stock vu par qui a couts.voir (coût et valeurs) ; un employé reçoit le même sans ces champs. */
+const STOCK: StockArticle = {
+  total: '1234.5',
+  seuilAlerte: '2000',
+  stockBas: true,
+  coutUnitaire: '0.5',
+  valeur: '617.25',
+  emplacements: [
+    { emplacement: { id: 'em-1', nom: 'Camion 1', archive: false }, quantite: '34.5', valeur: '17.25' },
+    { emplacement: { id: 'em-2', nom: 'Entrepôt', archive: false }, quantite: '1200', valeur: '600.00' },
+    { emplacement: { id: 'em-3', nom: 'Camion 2', archive: false }, quantite: '0', valeur: '0.00' },
+    { emplacement: { id: 'em-4', nom: 'Vieux local', archive: true }, quantite: '0', valeur: '0.00' },
+  ],
+}
+const sansCouts = ({ coutUnitaire: _c, valeur: _v, emplacements, ...reste }: StockArticle): StockArticle => ({
+  ...reste,
+  emplacements: emplacements.map(({ valeur: _valeur, ...e }) => e),
+})
+const mouvement = (n: number, autres: Partial<MouvementRecent> = {}): MouvementRecent => ({
+  id: `m-${n}`,
+  numero: `MVT-2026-${String(n).padStart(6, '0')}`,
+  type: 'SORTIE',
+  quantite: '-1',
+  quantiteSaisie: '1',
+  uniteSaisie: { symbole: 'pc' },
+  emplacement: { nom: 'Entrepôt' },
+  creeLe: '2026-12-03T19:05:00.000Z',
+  ...autres,
+})
+
 const avecFiche = (permissions = MARIE.permissions, autres: Parameters<typeof simulerApi>[0] = {}) => {
   let fiche = FICHE
   return simulerApi({
@@ -49,6 +81,8 @@ const avecFiche = (permissions = MARIE.permissions, autres: Parameters<typeof si
     },
     'GET /categories': () => repondre(200, []),
     'GET /unites': () => repondre(200, [PIECE, BOITE]),
+    'GET /articles/a-1/stock': () => repondre(200, STOCK),
+    'GET /mouvements': () => repondre(200, { mouvements: [], total: 0, page: 1, parPage: 25 }),
     ...autres,
   })
 }
@@ -152,5 +186,59 @@ describe('Articles, fiche', () => {
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     repondreAutre(repondre(200, { ...FICHE, id: 'a-2', nom: 'Té cuivre 1/2 po' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Té cuivre 1/2 po' })).toBeInTheDocument()
+  })
+
+  it('carte Stock : total, seuil, stock bas, emplacements utiles ; les vides et archivés sur demande', async () => {
+    avecFiche()
+    const { utilisateur } = afficherApp('/articles/a-1')
+
+    const carte = await screen.findByRole('region', { name: 'Stock' })
+    expect(await within(carte).findByText('1 234,5 pc')).toBeInTheDocument()
+    expect(within(carte).getByText('Stock bas')).toBeInTheDocument()
+    expect(within(carte).getByText("Seuil d'alerte : 2 000 pc")).toBeInTheDocument()
+    expect(within(carte).getByText('Coût unitaire moyen : 0,50 $ · Valeur : 617,25 $')).toBeInTheDocument()
+    const lignes = () =>
+      within(carte)
+        .getAllByRole('rowheader')
+        .map((c) => c.textContent)
+    expect(lignes()).toEqual(['Camion 1', 'Entrepôt'])
+
+    await utilisateur.click(within(carte).getByRole('checkbox', { name: /Afficher tous les emplacements \(2/ }))
+    expect(lignes()).toEqual(['Camion 1', 'Entrepôt', 'Camion 2', 'Vieux local (archivé)'])
+  })
+
+  it('l’employé ne voit ni coût ni valeur (l’API ne les envoie pas)', async () => {
+    avecFiche(['stock.voir'], { 'GET /articles/a-1/stock': () => repondre(200, sansCouts(STOCK)) })
+    afficherApp('/articles/a-1')
+
+    const carte = await screen.findByRole('region', { name: 'Stock' })
+    await within(carte).findByText('1 234,5 pc')
+    expect(within(carte).queryByText(/Coût unitaire|Valeur/)).not.toBeInTheDocument()
+    expect(within(carte).queryByText(/\$/)).not.toBeInTheDocument()
+  })
+
+  it('derniers mouvements : les 10 plus récents, saisie d’origine, heure dans le fuseau de l’entreprise', async () => {
+    const api = avecFiche(MARIE.permissions, {
+      'GET /mouvements': () =>
+        repondre(200, {
+          mouvements: [
+            mouvement(12, { type: 'ENTREE', quantite: '75', quantiteSaisie: '3', uniteSaisie: { symbole: 'bte' } }),
+            ...Array.from({ length: 11 }, (_, i) => mouvement(11 - i)),
+          ],
+          total: 12,
+          page: 1,
+          parPage: 25,
+        }),
+    })
+    afficherApp('/articles/a-1')
+
+    const carte = await screen.findByRole('region', { name: 'Derniers mouvements' })
+    const elements = await within(carte).findAllByRole('listitem')
+    expect(elements).toHaveLength(10)
+    expect(elements[0]).toHaveTextContent('Entrée')
+    expect(elements[0]).toHaveTextContent('+75 pc (3 bte)')
+    expect(elements[0]).toHaveTextContent(/MVT-2026-000012 · 3 déc\. 2026, 14\sh\s05 · Entrepôt/)
+    expect(elements[1]).toHaveTextContent('−1 pc')
+    expect(api.derniersParametres('GET /mouvements')).toMatchObject({ articleId: 'a-1', parPage: '25' })
   })
 })
