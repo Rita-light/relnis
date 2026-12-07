@@ -65,6 +65,7 @@ model Entreprise {
   consommations ConsommationCouche[]
   compteurs     Compteur[]
   requetes      RequeteTraitee[]
+  annulations   Annulation[]
 
   @@map("entreprises")
 }
@@ -128,6 +129,7 @@ model Utilisateur {
   invitationsEnvoyees Invitation[]
   mouvements          Mouvement[]
   requetes            RequeteTraitee[]
+  annulations         Annulation[]
 
   @@unique([id, entrepriseId])
   @@index([entrepriseId])
@@ -442,6 +444,10 @@ enum TypeMouvement {
   AJUSTEMENT
   /// Quantité de départ d'un article à un emplacement, avant tout autre mouvement.
   STOCK_INITIAL
+  /// Une des deux lignes d'un transfert (sortie du départ, entrée à l'arrivée), liées par leur numéro TR.
+  TRANSFERT
+  /// Le mouvement inverse qui corrige un mouvement annulé (l'original ne change jamais).
+  ANNULATION
 
   @@map("type_mouvement")
 }
@@ -476,6 +482,8 @@ model Mouvement {
   ecartRegularisation Decimal         @default(0) @map("ecart_regularisation") @db.Decimal(14, 2)
   motifId             String?         @map("motif_id") @db.Uuid
   commentaire         String?         @db.VarChar(500)
+  /// Transfert seulement : le même numéro (TR-2026-000012) sur ses deux lignes.
+  numeroTransfert     String?         @map("numero_transfert") @db.VarChar(20)
   auteurId            String          @map("auteur_id") @db.Uuid
   creeLe              DateTime        @default(now()) @map("cree_le") @db.Timestamptz(3)
 
@@ -487,13 +495,39 @@ model Mouvement {
   auteur        Utilisateur          @relation(fields: [auteurId, entrepriseId], references: [id, entrepriseId], onDelete: Restrict, onUpdate: Restrict)
   couche        CoucheCout?
   consommations ConsommationCouche[]
+  /// Ce mouvement a été annulé : le lien vers son inverse.
+  annulation    Annulation?          @relation("AnnulationOriginal")
+  /// Ce mouvement est un inverse : le lien vers celui qu'il annule.
+  annule        Annulation?          @relation("AnnulationInverse")
 
   @@unique([id, entrepriseId])
   @@unique([entrepriseId, numero])
+  @@index([entrepriseId, numeroTransfert])
   @@index([articleId, creeLe])
   @@index([emplacementId])
   @@index([entrepriseId, creeLe])
   @@map("mouvements")
+}
+
+/// Un mouvement annulé et son mouvement inverse. L'original ne change jamais : « annulé » se déduit de cette ligne.
+model Annulation {
+  id                  String   @id @default(uuid(7)) @db.Uuid
+  entrepriseId        String   @map("entreprise_id") @db.Uuid
+  mouvementOriginalId String   @map("mouvement_original_id") @db.Uuid
+  mouvementInverseId  String   @map("mouvement_inverse_id") @db.Uuid
+  motif               String   @db.VarChar(500)
+  auteurId            String   @map("auteur_id") @db.Uuid
+  creeLe              DateTime @default(now()) @map("cree_le") @db.Timestamptz(3)
+
+  entreprise Entreprise  @relation(fields: [entrepriseId], references: [id], onDelete: Restrict)
+  original   Mouvement   @relation("AnnulationOriginal", fields: [mouvementOriginalId, entrepriseId], references: [id, entrepriseId], onDelete: Restrict, onUpdate: Restrict)
+  inverse    Mouvement   @relation("AnnulationInverse", fields: [mouvementInverseId, entrepriseId], references: [id, entrepriseId], onDelete: Restrict, onUpdate: Restrict)
+  auteur     Utilisateur @relation(fields: [auteurId, entrepriseId], references: [id, entrepriseId], onDelete: Restrict, onUpdate: Restrict)
+
+  // Un mouvement n'est annulé qu'une fois, et un inverse n'annule qu'un mouvement.
+  @@unique([mouvementOriginalId, entrepriseId])
+  @@unique([mouvementInverseId, entrepriseId])
+  @@map("annulations")
 }
 
 /// Quantité actuelle d'un article à un emplacement : une copie, toujours égale à la somme des mouvements validés.

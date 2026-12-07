@@ -8,7 +8,10 @@ import { type Action, peut } from '../permissions/grille.js';
 import { PermissionsService } from '../permissions/permissions.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { verrouiller } from '../prisma/verrou.js';
-import { CreerMouvementDto } from './dto/creer-mouvement.dto.js';
+import {
+  CreerMouvementDto,
+  type TypeSaisi,
+} from './dto/creer-mouvement.dto.js';
 import { FICHE, presenter } from './fiche.js';
 import { cleDejaTraitee, empreinte } from './idempotence.js';
 import { anneeDans, prochainNumero } from './numerotation.js';
@@ -64,7 +67,7 @@ const borner = <
 };
 
 /** En plus de mouvements.creer (sur la route), l'action propre au type. */
-const ACTION_DU_TYPE: Record<TypeMouvement, Action> = {
+const ACTION_DU_TYPE: Record<TypeSaisi, Action> = {
   ENTREE: 'mouvements.creer',
   SORTIE: 'mouvements.creer',
   AJUSTEMENT: 'mouvements.ajuster',

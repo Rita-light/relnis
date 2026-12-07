@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
-  IsEnum,
+  IsIn,
   IsOptional,
   IsString,
   IsUUID,
@@ -19,6 +19,14 @@ export const FORMAT_QUANTITE_SAISIE = /^(?=.*[1-9])\d{1,11}(\.\d{1,3})?$/;
 /** Coût saisi pour l'unité tapée : 6 décimales au plus. */
 export const FORMAT_COUT = /^\d{1,12}(\.\d{1,6})?$/;
 export const SENS = ['HAUSSE', 'BAISSE'] as const;
+/** Saisis directement ; un transfert (POST /transferts) et une annulation (POST /mouvements/:id/annuler) ont leur route. */
+export const TYPES_SAISIS = [
+  TypeMouvement.ENTREE,
+  TypeMouvement.SORTIE,
+  TypeMouvement.AJUSTEMENT,
+  TypeMouvement.STOCK_INITIAL,
+] as const;
+export type TypeSaisi = (typeof TYPES_SAISIS)[number];
 
 /** Le sens est demandé pour un ajustement, et seulement pour lui. */
 const SensSelonType = () =>
@@ -35,9 +43,9 @@ const SensSelonType = () =>
   });
 
 export class CreerMouvementDto {
-  @ApiProperty({ enum: TypeMouvement })
-  @IsEnum(TypeMouvement)
-  type: TypeMouvement;
+  @ApiProperty({ enum: TYPES_SAISIS })
+  @IsIn(TYPES_SAISIS)
+  type: TypeSaisi;
 
   @ApiProperty({ format: 'uuid' })
   @IsUUID()
