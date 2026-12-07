@@ -156,8 +156,8 @@ export class MouvementsService {
   }
 
   /**
-   * Écrit le mouvement. Ordre des verrous, toujours le même : l'article (son coût), le solde,
-   * puis le compteur du numéro. Renvoie l'id du mouvement.
+   * Écrit le mouvement. Ordre des verrous (après la clé d'idempotence), toujours le même :
+   * l'entreprise, l'article (son coût), le solde, puis le compteur du numéro. Renvoie l'id du mouvement.
    */
   private async ecrire(
     tx: Tx,
