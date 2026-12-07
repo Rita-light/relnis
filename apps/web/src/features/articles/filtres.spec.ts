@@ -9,10 +9,13 @@ describe('filtres de la liste des articles', () => {
   })
 
   it('lit des valeurs valides', () => {
-    expect(lire(`recherche=+vis+&categorie=${UUID}&archives=true&tri=sku&ordre=desc&page=3&parPage=100`)).toEqual({
+    expect(
+      lire(`recherche=+vis+&categorie=${UUID}&archives=true&stockBas=true&tri=sku&ordre=desc&page=3&parPage=100`),
+    ).toEqual({
       recherche: 'vis',
       categorie: UUID,
       archives: true,
+      stockBas: true,
       tri: 'sku',
       ordre: 'desc',
       page: 3,

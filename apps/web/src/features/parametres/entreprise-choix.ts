@@ -32,6 +32,8 @@ export interface ParametresEntreprise {
   methodeValorisation: (typeof METHODES)[number]
   seuilApprobation: string // montant en texte (« 100.00 »)
   stockNegatifAutorise: boolean
+  /** Des mouvements existent : méthode de coût et devise ne changent plus. */
+  verrouille: boolean
   finExerciceMois: number
   finExerciceJour: number
 }

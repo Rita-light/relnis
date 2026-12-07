@@ -1,33 +1,24 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import {
-  Archive,
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
-  ChevronLeft,
-  ChevronRight,
-  Package,
-  Plus,
-  Search,
-} from 'lucide-react'
+import { Archive, ArrowDown, ArrowUp, ArrowUpDown, Package, Plus, Search, TriangleAlert } from 'lucide-react'
 import { cn } from 'cn'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { usePeut, useSession } from '@/app/session/contexte-session'
 import { AttenteLecture } from '@/shared/components/attente-lecture'
 import { SuccesFormulaire } from '@/shared/components/messages-formulaire'
+import { Pagination } from '@/shared/components/pagination'
 import { PanneauLateral } from '@/shared/components/panneau-lateral'
 import { SelectNatif } from '@/shared/components/select-natif'
 import { TitrePage } from '@/shared/components/titre-page'
 import { REFLET, VERRE } from '@/shared/lib/effets'
 import { useLecture } from '@/shared/lib/lecture'
-import { formaterPrix } from '@/shared/lib/montants'
+import { formaterPrix, formaterQuantite } from '@/shared/lib/montants'
 import { usePanneau } from '@/shared/lib/panneau'
 import { Button } from '@/shared/ui/button'
 import { Checkbox } from '@/shared/ui/checkbox'
 import { Input } from '@/shared/ui/input'
 import { cheminCategorie, RETRAIT, rangerCategories } from './categories'
-import { cheminApi, filtreActif, lireFiltres, PAR_PAGE, RECHERCHE_MAX, versAdresse, type Filtres } from './filtres'
+import { cheminApi, filtreActif, lireFiltres, RECHERCHE_MAX, versAdresse, type Filtres } from './filtres'
 import { PanneauArticle } from './panneau-article'
 import { useRechercheDifferee } from './recherche-differee'
 import type { Categorie, EtatNavigation, PageArticles } from './types'
@@ -135,9 +126,6 @@ export function ListeArticles() {
   }[lectureCategories.statut]
 
   const total = donnees?.total ?? 0
-  const pages = Math.max(1, Math.ceil(total / filtres.parPage))
-  const debut = total === 0 ? 0 : (filtres.page - 1) * filtres.parPage + 1
-  const fin = Math.min(filtres.page * filtres.parPage, total)
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
@@ -225,6 +213,16 @@ export function ListeArticles() {
               {t('articles.liste.afficherArchives')}
             </label>
           </div>
+          <div className="flex h-8 items-center gap-2">
+            <Checkbox
+              id="stock-bas-articles"
+              checked={filtres.stockBas}
+              onCheckedChange={(coche) => changer({ stockBas: coche })}
+            />
+            <label htmlFor="stock-bas-articles" className="text-sm">
+              {t('articles.liste.stockBasSeulement')}
+            </label>
+          </div>
         </div>
 
         {!donnees ? (
@@ -234,7 +232,10 @@ export function ListeArticles() {
             <Package aria-hidden="true" className="size-8 text-primary/60" />
             <p role="status">{t(filtreActif(filtres) ? 'articles.liste.aucunResultat' : 'articles.liste.vide')}</p>
             {filtreActif(filtres) && (
-              <Button variant="outline" onClick={() => changer({ recherche: '', categorie: '', archives: false })}>
+              <Button
+                variant="outline"
+                onClick={() => changer({ recherche: '', categorie: '', archives: false, stockBas: false })}
+              >
                 {t('articles.liste.effacerFiltres')}
               </Button>
             )}
@@ -258,8 +259,8 @@ export function ListeArticles() {
                     <th scope="col" className="hidden py-2 pr-3 font-medium sm:table-cell">
                       {t('articles.liste.categorie')}
                     </th>
-                    <th scope="col" className="hidden py-2 pr-3 font-medium sm:table-cell">
-                      {t('articles.liste.unite')}
+                    <th scope="col" className="py-2 pr-3 text-right font-medium">
+                      {t('articles.liste.stock')}
                     </th>
                     <th scope="col" className="py-2 text-right font-medium">
                       {t('articles.liste.prixVente')}
@@ -301,7 +302,17 @@ export function ListeArticles() {
                           <Vide texte={t('articles.liste.sansCategorie')} />
                         )}
                       </td>
-                      <td className="hidden py-2 pr-3 sm:table-cell">{article.uniteBase.nom}</td>
+                      <td className="py-2 pr-3 text-right whitespace-nowrap tabular-nums">
+                        <span className="inline-flex items-center justify-end gap-2">
+                          {article.stockBas && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-alerte px-2 py-0.5 text-xs text-alerte-foreground">
+                              <TriangleAlert aria-hidden="true" className="size-3" />
+                              {t('articles.liste.stockBas')}
+                            </span>
+                          )}
+                          {`${formaterQuantite(article.stock, langue)} ${article.uniteBase.symbole}`}
+                        </span>
+                      </td>
                       <td className="py-2 text-right whitespace-nowrap tabular-nums">
                         {article.prixVente ? (
                           formaterPrix(article.prixVente, devise, langue)
@@ -315,54 +326,7 @@ export function ListeArticles() {
               </table>
             </div>
 
-            <nav
-              aria-label={t('articles.liste.pagination')}
-              className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-4 text-sm"
-            >
-              <p aria-live="polite" className="text-muted-foreground">
-                {t('articles.liste.plage', { debut, fin, total })}
-              </p>
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="flex items-center gap-2">
-                  <label htmlFor="par-page-articles">{t('articles.liste.parPage')}</label>
-                  <SelectNatif
-                    id="par-page-articles"
-                    className="w-20"
-                    value={filtres.parPage}
-                    onChange={(e) => changer({ parPage: Number(e.target.value) as Filtres['parPage'] })}
-                  >
-                    {PAR_PAGE.map((n) => (
-                      <option key={n} value={n}>
-                        {n}
-                      </option>
-                    ))}
-                  </SelectNatif>
-                </div>
-                <div className="flex items-center gap-1">
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    aria-label={t('articles.liste.precedente')}
-                    disabled={filtres.page <= 1}
-                    onClick={() => changer({ page: filtres.page - 1 })}
-                  >
-                    <ChevronLeft aria-hidden="true" />
-                  </Button>
-                  <span className="px-2 whitespace-nowrap">
-                    {t('articles.liste.pageSur', { page: filtres.page, pages })}
-                  </span>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    aria-label={t('articles.liste.suivante')}
-                    disabled={filtres.page >= pages}
-                    onClick={() => changer({ page: filtres.page + 1 })}
-                  >
-                    <ChevronRight aria-hidden="true" />
-                  </Button>
-                </div>
-              </div>
-            </nav>
+            <Pagination page={filtres.page} parPage={filtres.parPage} total={total} changer={changer} />
           </>
         )}
       </div>

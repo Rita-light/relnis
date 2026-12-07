@@ -8,6 +8,9 @@ interface LigneBrute {
   nom: string;
   /** En texte, 2 décimales (colonne Decimal(12, 2)), comme montantTexte. */
   prixVente: string | null;
+  /** Total de tous les emplacements, en unité de base. */
+  stock: string;
+  stockBas: boolean;
   archive: boolean;
   categorieId: string | null;
   categorieNom: string | null;
@@ -18,6 +21,9 @@ interface LigneBrute {
   uniteNom: string;
   uniteSymbole: string;
 }
+
+/** Stock total de l'article a (tous emplacements), 0 s'il n'a encore aucun mouvement. */
+const STOCK_TOTAL = Prisma.sql`coalesce((SELECT sum(s.quantite) FROM soldes s WHERE s.article_id = a.id), 0)`;
 
 /** %, _ et \ cherchés tels quels, pas comme jokers de ILIKE (« 50% » ne trouve pas tout). */
 const echapperMotif = (texte: string) => texte.replace(/[\\%_]/g, '\\$&');
@@ -33,6 +39,11 @@ export const chercherArticles = async (
 ) => {
   const conditions: Prisma.Sql[] = [];
   if (!filtres.archives) conditions.push(Prisma.sql`a.archive = false`);
+  if (filtres.codeBarres) {
+    conditions.push(Prisma.sql`EXISTS (
+      SELECT 1 FROM codes_barres cb WHERE cb.article_id = a.id AND cb.code = ${filtres.codeBarres}
+    )`);
+  }
   if (filtres.recherche) {
     // Sans index pour l'instant : unaccent n'est pas indexable tel quel, et quelques milliers
     // d'articles se parcourent en quelques millisecondes. Si les volumes grandissent : pg_trgm.
@@ -52,6 +63,11 @@ export const chercherArticles = async (
       WHERE id = ${filtres.categorieId}::uuid OR categorie_parent_id = ${filtres.categorieId}::uuid
     )`);
   }
+  if (filtres.stockBas) {
+    conditions.push(
+      Prisma.sql`a.seuil_alerte IS NOT NULL AND ${STOCK_TOTAL} < a.seuil_alerte`,
+    );
+  }
   if (filtres.sansCategorie) {
     conditions.push(Prisma.sql`a.categorie_id IS NULL`);
   }
@@ -70,6 +86,8 @@ export const chercherArticles = async (
   // cote < côte < coté < côté (collation francais_naturel, fr-CA). Le SKU, unique, départage.
   const lignes = await tx.$queryRaw<LigneBrute[]>`
     SELECT a.id, a.sku, a.nom, a.prix_vente::text AS "prixVente", a.archive,
+           (${STOCK_TOTAL})::text AS stock,
+           coalesce(a.seuil_alerte IS NOT NULL AND ${STOCK_TOTAL} < a.seuil_alerte, false) AS "stockBas",
            c.id AS "categorieId", c.nom AS "categorieNom",
            p.id AS "parentId", p.nom AS "parentNom",
            u.id AS "uniteId", u.nom AS "uniteNom", u.symbole AS "uniteSymbole"
@@ -99,6 +117,8 @@ export const chercherArticles = async (
             },
       uniteBase: { id: l.uniteId, nom: l.uniteNom, symbole: l.uniteSymbole },
       prixVente: l.prixVente,
+      stock: new Prisma.Decimal(l.stock).toFixed(),
+      stockBas: l.stockBas,
       archive: l.archive,
     })),
     total,

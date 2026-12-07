@@ -16,6 +16,7 @@ const PARAMETRES: ParametresEntreprise = {
   stockNegatifAutorise: false,
   finExerciceMois: 12,
   finExerciceJour: 31,
+  verrouille: false,
 }
 
 // Fausse API : comme la vraie, PATCH renvoie tous les paramètres, montant avec 2 décimales.
@@ -91,6 +92,49 @@ describe('Paramètres, onglet Entreprise', () => {
     expect(screen.getByText('Plomberie Tremblay inc.')).toBeInTheDocument() // barre du haut
   })
 
+  it('un nouveau fuseau suit tout de suite dans les heures affichées (mouvements d’un article)', async () => {
+    const fiche = {
+      id: 'a-1',
+      sku: 'ECR-12',
+      nom: 'Écrou',
+      description: null,
+      categorie: null,
+      uniteBase: { id: 'u-1', nom: 'Pièce', symbole: 'pc', archive: false },
+      prixVente: null,
+      seuilAlerte: null,
+      archive: false,
+      codesBarres: [],
+      conversions: [],
+      creeLe: '2026-12-01T15:00:00.000Z',
+      modifieLe: '2026-12-01T15:00:00.000Z',
+    }
+    const mouvement = {
+      id: 'm-1',
+      numero: 'MVT-2026-000001',
+      type: 'ENTREE',
+      quantite: '1',
+      quantiteSaisie: '1',
+      uniteSaisie: { symbole: 'pc' },
+      emplacement: { nom: 'Entrepôt' },
+      creeLe: '2026-12-03T19:05:00.000Z', // 14 h 05 à Toronto, 13 h 05 à Regina
+    }
+    avecEntreprise(MARIE.permissions, {
+      'GET /articles/a-1': () => repondre(200, fiche),
+      'GET /articles/a-1/stock': () =>
+        repondre(200, { total: '1', seuilAlerte: null, stockBas: false, emplacements: [] }),
+      'GET /mouvements': () => repondre(200, { mouvements: [mouvement], total: 1, page: 1, parPage: 25 }),
+    })
+    const { utilisateur, routeur } = afficherApp('/parametres/entreprise')
+
+    await utilisateur.selectOptions(await screen.findByLabelText('Fuseau horaire'), "Saskatchewan (sans heure d'été)")
+    await utilisateur.click(screen.getByRole('button', { name: 'Enregistrer les paramètres' }))
+    expect(await screen.findByText('Les paramètres sont enregistrés.')).toBeInTheDocument()
+    await routeur.navigate('/articles/a-1')
+
+    const carte = await screen.findByRole('region', { name: 'Derniers mouvements' })
+    expect(await within(carte).findByText(/13\sh\s05/)).toBeInTheDocument()
+  })
+
   it('une nouvelle devise suit tout de suite dans les prix affichés (articles)', async () => {
     const article = {
       id: 'a-1',
@@ -113,6 +157,53 @@ describe('Paramètres, onglet Entreprise', () => {
     await utilisateur.click(within(await menuPrincipal()).getByRole('link', { name: 'Articles' }))
 
     expect(await screen.findByText('1,50 $ US')).toBeInTheDocument()
+  })
+
+  it('des mouvements existent : méthode de coût et devise grisées, jamais envoyées changées', async () => {
+    const api = avecEntreprise(MARIE.permissions, {
+      'GET /entreprise': () => repondre(200, { ...PARAMETRES, verrouille: true }),
+    })
+    const { utilisateur } = afficherApp('/parametres/entreprise')
+
+    const devise = await screen.findByLabelText('Devise')
+    expect(devise).toBeDisabled()
+    expect(devise).toHaveAccessibleDescription(/Verrouillées : des mouvements existent/)
+    for (const choix of screen.getAllByRole('radio', { name: /Coût moyen|PEPS/ })) expect(choix).toBeDisabled()
+    // Le reste se modifie encore.
+    const nom = screen.getByLabelText("Nom de l'entreprise")
+    await utilisateur.type(nom, ' inc.')
+    await utilisateur.click(screen.getByRole('button', { name: 'Enregistrer les paramètres' }))
+    expect(await screen.findByText('Les paramètres sont enregistrés.')).toBeInTheDocument()
+    expect(api.dernierCorps('PATCH /entreprise')).not.toHaveProperty('devise')
+  })
+
+  it('un mouvement arrive pendant la saisie (409) : message, devise remise et grisée, le reste gardé', async () => {
+    let premier = true
+    const api = avecEntreprise(MARIE.permissions, {
+      'PATCH /entreprise': (corps: unknown) => {
+        if (premier) {
+          premier = false
+          return repondre(409, { code: 'VALORISATION_VERROUILLEE' })
+        }
+        return repondre(200, { ...PARAMETRES, ...(corps as object), verrouille: true })
+      },
+    })
+    const { utilisateur } = afficherApp('/parametres/entreprise')
+
+    const devise = await screen.findByLabelText('Devise')
+    await utilisateur.selectOptions(devise, 'Dollar américain (USD)')
+    await utilisateur.type(screen.getByLabelText("Nom de l'entreprise"), ' inc.')
+    await utilisateur.click(screen.getByRole('button', { name: 'Enregistrer les paramètres' }))
+
+    expect(await screen.findByText(/Un mouvement vient d'être enregistré/)).toBeInTheDocument()
+    expect(devise).toBeDisabled()
+    expect(devise).toHaveValue('CAD')
+    expect(screen.getByLabelText("Nom de l'entreprise")).toHaveValue('Plomberie Tremblay inc.')
+
+    await utilisateur.click(screen.getByRole('button', { name: 'Enregistrer les paramètres' }))
+    expect(await screen.findByText('Les paramètres sont enregistrés.')).toBeInTheDocument()
+    expect(api.dernierCorps('PATCH /entreprise')).not.toHaveProperty('devise')
+    expect(api.dernierCorps('PATCH /entreprise')).toMatchObject({ nom: 'Plomberie Tremblay inc.' })
   })
 
   it('février : 28 jours au plus ; le 31 devient le 28', async () => {

@@ -79,7 +79,8 @@ describe('Rôles de la base (e2e)', () => {
 
   // Test de garde : une migration qui donnerait DELETE ailleurs (mouvements, journal…) le fait échouer.
   // Articles : un article jamais utilisé, et un code-barres ou une unité secondaire retirés d'un article.
-  it('relnis_app ne peut supprimer que dans les 4 listes de base et les articles (ce qui n’a jamais servi)', async () => {
+  // Requêtes traitées : les clés d'idempotence de plus de 7 jours.
+  it('relnis_app ne peut supprimer que dans les 4 listes de base, les articles (jamais servis) et les vieilles clés d’idempotence', async () => {
     const tables = await app.$queryRaw<{ nom: string }[]>`
       SELECT c.relname AS nom
       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -93,6 +94,7 @@ describe('Rôles de la base (e2e)', () => {
       'conversions_articles',
       'emplacements',
       'motifs',
+      'requetes_traitees',
       'unites',
     ]);
   });

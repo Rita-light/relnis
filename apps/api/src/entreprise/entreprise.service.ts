@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable } from '@nestjs/common';
 import type { UtilisateurConnecte } from '../auth/session.js';
+import { ErreurApi } from '../commun/erreur-api.js';
 import { montantTexte } from '../commun/montants.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { enregistrerAuJournal, type Provenance } from '../journal/journal.js';
@@ -21,14 +22,18 @@ const PARAMETRES = {
   stockNegatifAutorise: true,
   finExerciceMois: true,
   finExerciceJour: true,
+  // Un seul suffit : méthode de coût et devise sont verrouillées dès le premier mouvement.
+  mouvements: { select: { id: true }, take: 1 },
 } satisfies Prisma.EntrepriseSelect;
 
-/** Les paramètres tels que l'API les envoie : le seuil en texte (ex. « 100.00 »). */
-const presenter = (
-  entreprise: Prisma.EntrepriseGetPayload<{ select: typeof PARAMETRES }>,
-) => ({
+/** Les paramètres tels que l'API les envoie : le seuil en texte (ex. « 100.00 ») ; verrouille : des mouvements existent. */
+const presenter = ({
+  mouvements,
+  ...entreprise
+}: Prisma.EntrepriseGetPayload<{ select: typeof PARAMETRES }>) => ({
   ...entreprise,
   seuilApprobation: montantTexte(entreprise.seuilApprobation),
+  verrouille: mouvements.length > 0,
 });
 
 /** Paramètres de l'entreprise de la personne connectée (le RLS cache les autres). */
@@ -55,6 +60,8 @@ export class EntrepriseService {
   ) {
     const { entrepriseId } = utilisateur;
     return this.prisma.avecEntreprise(entrepriseId, async (tx) => {
+      // Verrou exclusif avant de chercher un mouvement : un premier mouvement en cours se termine d'abord.
+      await tx.$executeRaw`SELECT 1 FROM entreprises WHERE id = ${entrepriseId}::uuid FOR UPDATE`;
       const avant = presenter(
         await tx.entreprise.findUniqueOrThrow({
           where: { id: entrepriseId },
@@ -68,6 +75,17 @@ export class EntrepriseService {
         (champ) => dto[champ] !== undefined && dto[champ] !== avant[champ],
       );
       if (changes.length === 0) return avant; // rien à écrire, rien à journaliser
+      // Verrouillées dès le premier mouvement (la base le refuse aussi).
+      if (
+        changes.some((c) => c === 'methodeValorisation' || c === 'devise') &&
+        (await tx.mouvement.findFirst({ select: { id: true } }))
+      ) {
+        throw new ErreurApi(
+          HttpStatus.CONFLICT,
+          'VALORISATION_VERROUILLEE',
+          'La méthode de coût et la devise ne changent plus : des mouvements existent',
+        );
+      }
 
       const nouveau = Object.fromEntries(changes.map((c) => [c, dto[c]]));
       const apres = await tx.entreprise.update({

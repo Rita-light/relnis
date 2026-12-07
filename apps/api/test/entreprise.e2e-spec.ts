@@ -130,6 +130,7 @@ describe('Paramètres de l’entreprise (e2e)', () => {
       nom: 'Paramètres A',
       pays: 'CA',
       seuilApprobation: '100.00', // un montant est envoyé en texte
+      verrouille: false, // aucun mouvement encore
     });
   });
 

@@ -1,5 +1,16 @@
 import { useState, type ReactNode } from 'react'
-import { Archive, ArchiveRestore, ArrowLeft, Barcode, Info, Package, Pencil, Ruler, Trash2 } from 'lucide-react'
+import {
+  Archive,
+  ArchiveRestore,
+  ArrowLeft,
+  ArrowLeftRight,
+  Barcode,
+  Info,
+  Package,
+  Pencil,
+  Ruler,
+  Trash2,
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { PageIntrouvable } from '@/app/page-introuvable'
@@ -14,8 +25,10 @@ import { useLecture } from '@/shared/lib/lecture'
 import { formaterPrix } from '@/shared/lib/montants'
 import { usePanneau } from '@/shared/lib/panneau'
 import { Button } from '@/shared/ui/button'
+import { PanneauMouvement } from '@/features/mouvements/panneau-mouvement'
 import { cheminCategorie } from './categories'
 import { PanneauArticle } from './panneau-article'
+import { CarteStock, DerniersMouvements } from './stock-article'
 import type { EtatNavigation, FicheArticle as Fiche } from './types'
 
 /** Une ligne « intitulé : valeur » de la fiche. */
@@ -43,6 +56,9 @@ function Fiche({ id }: { id: string }) {
   const peutGerer = usePeut('articles.gerer')
   const { lecture, relire } = useLecture<Fiche>(`/articles/${id}`)
   const panneau = usePanneau(null)
+  const peutSaisir = usePeut('mouvements.creer')
+  const saisie = usePanneau(0) // numéro d'ouverture : un formulaire neuf à chaque fois
+  const [versionStock, setVersionStock] = useState(0)
   const [message, setMessage] = useState<string | null>(null)
   const [erreurAction, setErreurAction] = useState<unknown>(null)
   const [confirmerSuppression, setConfirmerSuppression] = useState(false)
@@ -130,19 +146,33 @@ function Fiche({ id }: { id: string }) {
             )}
           </p>
         </div>
-        {peutGerer && (
-          <Button
-            variant="action"
-            disabled={occupe}
-            onClick={() => {
-              setMessage(null)
-              panneau.ouvrir(null)
-            }}
-          >
-            <Pencil aria-hidden="true" />
-            {t('articles.fiche.modifier')}
-          </Button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {peutSaisir && !article.archive && (
+            <Button
+              variant="outline"
+              onClick={() => {
+                setMessage(null)
+                saisie.ouvrir(saisie.contenu + 1)
+              }}
+            >
+              <ArrowLeftRight aria-hidden="true" />
+              {t('mouvements.saisie.nouveau')}
+            </Button>
+          )}
+          {peutGerer && (
+            <Button
+              variant="action"
+              disabled={occupe}
+              onClick={() => {
+                setMessage(null)
+                panneau.ouvrir(null)
+              }}
+            >
+              <Pencil aria-hidden="true" />
+              {t('articles.fiche.modifier')}
+            </Button>
+          )}
+        </div>
       </div>
       {message && <SuccesFormulaire>{message}</SuccesFormulaire>}
       <ErreurFormulaire erreur={erreurAction} />
@@ -179,6 +209,14 @@ function Fiche({ id }: { id: string }) {
           {t('articles.fiche.dates', { cree: date(article.creeLe), modifie: date(article.modifieLe) })}
         </p>
       </Carte>
+
+      {/* Relues après chaque mouvement saisi ici. */}
+      <CarteStock key={`stock-${versionStock}`} articleId={article.id} symbole={article.uniteBase.symbole} />
+      <DerniersMouvements
+        key={`mouvements-${versionStock}`}
+        articleId={article.id}
+        symbole={article.uniteBase.symbole}
+      />
 
       <Carte titre={t('articles.fiche.codesBarres')} icone={Barcode}>
         {article.codesBarres.length === 0 ? (
@@ -252,6 +290,22 @@ function Fiche({ id }: { id: string }) {
               panneau.termine()
               setMessage(t('articles.fiche.enregistre'))
               relire()
+            }}
+          />
+        </PanneauLateral>
+      )}
+
+      {peutSaisir && (
+        <PanneauLateral panneau={saisie} large>
+          <PanneauMouvement
+            key={saisie.contenu} // formulaire neuf à chaque ouverture
+            article={article}
+            fermer={saisie.fermer}
+            signalerModification={saisie.signalerModification}
+            enregistre={(mouvement, continuer) => {
+              if (!continuer) saisie.termine()
+              setMessage(t('mouvements.saisie.enregistre', { numero: mouvement.numero }))
+              setVersionStock((n) => n + 1)
             }}
           />
         </PanneauLateral>

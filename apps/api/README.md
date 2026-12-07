@@ -25,7 +25,7 @@ Installation : voir le [README principal](../../README.md). Commandes à lancer 
 
 | Variable | Rôle PostgreSQL | Pour |
 | --- | --- | --- |
-| `DATABASE_URL` | `relnis_app` | Toute l'API (`PrismaService`) ; soumis à l'isolation entre entreprises ; `DELETE` seulement sur les listes de base et les articles |
+| `DATABASE_URL` | `relnis_app` | Toute l'API (`PrismaService`) ; soumis à l'isolation entre entreprises ; `DELETE` seulement sur les listes de base, les articles et les vieilles clés d'idempotence |
 | `DATABASE_URL_SYSTEME` | `relnis_systeme` | L'authentification seulement, invitations comprises (`PrismaSystemeService`, fourni par `AuthModule`) |
 | `DATABASE_URL_MIGRATION` | `relnis` (propriétaire) | Les migrations et les tests (préparation, nettoyage) |
 
@@ -43,6 +43,7 @@ L'API refuse de démarrer si un rôle n'est pas celui attendu, est superutilisat
 - Journal d'audit (ajout seulement) : toute action qui modifie des données appelle `enregistrerAuJournal(tx, …)` dans **sa** transaction, avec une action de `ACTIONS_JOURNAL` et des valeurs avant/après en champs choisis un à un (jamais l'objet complet). Une table qui référence un utilisateur et une entreprise les lie ensemble (clé composite `[utilisateurId, entrepriseId]`).
 - Erreurs au format `{ code, message, details }` : `throw new ErreurApi(statut, 'CODE', 'message')`.
 - Données reçues validées par un DTO ; un champ non prévu est refusé. Modification partielle (`PATCH`) : `@Facultatif()` plutôt que `@IsOptional()`, pour que `null` soit refusé.
+- Mouvements (`src/mouvements/`) : jamais modifiés (la base le refuse) ; verrous toujours dans cet ordre : clé d'idempotence, entreprise (`FOR SHARE`), article, solde, compteur du numéro ; en-tête `Idempotency-Key` obligatoire ; coûts et valeurs absents des réponses sans `couts.voir`. Méthode de coût et devise verrouillées dès le premier mouvement (409 `VALORISATION_VERROUILLEE`). Le stock bas compare le seuil au stock **total** de l'article, pas par emplacement.
 - Montants et quantités en texte dans l'API (« 250.00 », « 2.5 »), jamais en nombre à virgule : `src/commun/montants.ts` et `quantites.ts`.
 - Courriels : modèles dans `src/courriels/modeles` (layout commun) ; en local, Mailpit les affiche sur <http://localhost:8025>. Délais d'envoi et nouvelles tentatives (3 essais si l'erreur est passagère) : `app.module.ts`.
 - Conditions d'utilisation modifiées : nouvelle date dans `VERSION_CONDITIONS` (`src/auth/conditions.ts`) et `MISE_A_JOUR` (interface) ; chaque compte garde la version acceptée.

@@ -14,6 +14,8 @@ export interface LigneArticle {
   uniteBase: { id: string; nom: string; symbole: string }
   prixVente: string | null // montant en texte (« 12.50 »)
   archive: boolean
+  stock: string // total de tous les emplacements, en unité de base
+  stockBas: boolean // total sous le seuil d'alerte
 }
 
 /** Réponse de GET /articles : une page et le nombre total d'articles trouvés. */
@@ -62,4 +64,26 @@ export interface Categorie {
 export interface EtatNavigation {
   retour?: string // recherche, filtres et page de la liste (ex. « ?recherche=vis&page=2 »)
   message?: string // à afficher sur la liste (ex. après une suppression)
+}
+
+/** GET /articles/:id/stock : coût et valeurs seulement avec couts.voir (absents sinon). */
+export interface StockArticle {
+  total: string
+  seuilAlerte: string | null
+  stockBas: boolean
+  emplacements: { emplacement: { id: string; nom: string; archive: boolean }; quantite: string; valeur?: string }[]
+  coutUnitaire?: string
+  valeur?: string
+}
+
+/** Un mouvement, tel que la fiche en montre les derniers (GET /mouvements?articleId=…). */
+export interface MouvementRecent {
+  id: string
+  numero: string
+  type: 'ENTREE' | 'SORTIE' | 'AJUSTEMENT' | 'STOCK_INITIAL'
+  quantite: string // en unité de base, signée
+  quantiteSaisie: string
+  uniteSaisie: { symbole: string }
+  emplacement: { nom: string }
+  creeLe: string
 }

@@ -18,6 +18,8 @@ const ligne = (n: number, autres: Partial<LigneArticle> = {}): LigneArticle => (
   uniteBase: { id: 'u-1', nom: 'Pièce', symbole: 'pc' },
   prixVente: null,
   archive: false,
+  stock: '0',
+  stockBas: false,
   ...autres,
 })
 const ECROU = ligne(1, {
@@ -25,6 +27,8 @@ const ECROU = ligne(1, {
   nom: 'Écrou 1/2',
   categorie: { id: RACCORDS, nom: 'Raccords', parent: { id: PLOMBERIE, nom: 'Plomberie' } },
   prixVente: '1.50',
+  stock: '1234.5',
+  stockBas: true,
 })
 
 /** Une page de la fausse API, d'après les paramètres reçus (page et parPage). */
@@ -61,7 +65,9 @@ describe('Articles, liste', () => {
     expect(within(rangee).getByRole('link', { name: 'Écrou 1/2' })).toHaveAttribute('href', '/articles/a-1')
     expect(within(rangee).getByText('ECR-12')).toBeInTheDocument()
     expect(within(rangee).getByText('Plomberie › Raccords')).toBeInTheDocument()
-    expect(within(rangee).getByText('Pièce')).toBeInTheDocument()
+    // Le stock total avec le symbole de l'unité, et le badge sous le seuil.
+    expect(within(rangee).getByText('1 234,5 pc')).toBeInTheDocument()
+    expect(within(rangee).getByText('Stock bas')).toBeInTheDocument()
     // Intl met une espace insécable avant « $ » ; Testing Library la lit comme une espace simple.
     expect(within(rangee).getByText('1,50 $')).toBeInTheDocument()
     // Sans prix ni catégorie : un tiret, et une phrase pour les lecteurs d'écran.
@@ -154,6 +160,17 @@ describe('Articles, liste', () => {
     await utilisateur.selectOptions(liste, 'Sans catégorie')
     await vi.waitFor(() => expect(api.derniersParametres('GET /articles')).toMatchObject({ sansCategorie: 'true' }))
     expect(api.derniersParametres('GET /articles')).not.toHaveProperty('categorieId')
+  })
+
+  it('« Stock bas seulement » filtre par l’API ; « Effacer les filtres » le retire aussi', async () => {
+    const api = avecArticles((p) => pageDe(p.get('stockBas') ? [ECROU] : [ECROU, ligne(2)], p))
+    const { utilisateur, routeur } = afficherApp('/articles')
+    await screen.findByRole('rowheader', { name: 'Vis 2' })
+
+    await utilisateur.click(screen.getByRole('checkbox', { name: 'Stock bas seulement' }))
+    await vi.waitFor(() => expect(lignesAffichees()).toEqual(['Écrou 1/2']))
+    expect(api.derniersParametres('GET /articles')).toMatchObject({ stockBas: 'true', page: '1' })
+    expect(routeur.state.location.search).toBe('?stockBas=true')
   })
 
   it('les archivés sur demande', async () => {

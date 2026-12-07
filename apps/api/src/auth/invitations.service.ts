@@ -403,8 +403,19 @@ export class InvitationsService {
         'Lien expiré',
       );
     }
-    // Compte créé entre-temps (inscription, autre invitation) : on le dit tout de suite.
-    await this.exigerSansCompte(invitation.courriel);
+    // Compte créé entre-temps : par ce lien même (acceptation simultanée, il vient d'être accepté),
+    // ou ailleurs (inscription, autre invitation). Relu, pour ne pas confondre les deux.
+    const compte = await this.systeme.utilisateur.findUnique({
+      where: { courriel: invitation.courriel },
+      select: { id: true },
+    });
+    if (compte) {
+      const relue = await this.systeme.invitation.findUnique({
+        where: { id: invitation.id },
+        select: { accepteeLe: true },
+      });
+      throw relue?.accepteeLe ? jetonInvalide() : courrielDejaUtilise();
+    }
     return invitation;
   }
 

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Building2, CalendarDays, Calculator, Globe, LoaderCircle } from 'lucide-react'
+import { Building2, CalendarDays, Calculator, Globe, LoaderCircle, Lock } from 'lucide-react'
 import { cn } from 'cn'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -13,6 +13,7 @@ import { ErreurChamp, ErreurFormulaire, SuccesFormulaire } from '@/shared/compon
 import { SelectNatif } from '@/shared/components/select-natif'
 import { appelerApi } from '@/shared/lib/api'
 import { REFLET, VERRE } from '@/shared/lib/effets'
+import { aLeCode } from '@/shared/lib/erreurs'
 import { useLecture } from '@/shared/lib/lecture'
 import { FORMAT_MONTANT, nombreAffiche, nombreSaisi } from '@/shared/lib/montants'
 import { useQuitterSansEnregistrer } from '@/shared/lib/quitter-sans-enregistrer'
@@ -32,7 +33,7 @@ import {
 import { NoteLectureSeule } from './note-lecture-seule'
 
 /** Ce que le formulaire envoie : tout, sauf l'identifiant et le pays (fixe). */
-type Valeurs = Omit<ParametresEntreprise, 'id' | 'pays' | 'adresse'> & { adresse: string }
+type Valeurs = Omit<ParametresEntreprise, 'id' | 'pays' | 'adresse' | 'verrouille'> & { adresse: string }
 
 /** Champs du formulaire, depuis la réponse de l'API (montant avec la virgule en français). */
 const valeursDe = (p: ParametresEntreprise, langue: string): Valeurs => ({
@@ -83,6 +84,9 @@ function FormulaireEntreprise({ parametres }: { parametres: ParametresEntreprise
     formState: { errors, isSubmitting, isDirty },
   } = useForm<Valeurs>({ defaultValues: valeursDe(parametres, langueInterface) })
   const [devise, mois] = useWatch({ control, name: ['devise', 'finExerciceMois'] })
+  // Des mouvements existent (au chargement, ou apparus depuis : 409) : méthode de coût et devise ne changent plus.
+  const [verrouilleDepuis, setVerrouilleDepuis] = useState(false)
+  const verrouille = parametres.verrouille || verrouilleDepuis
   // Modifié et pas encore enregistré : quitter l'écran demande confirmation.
   const quitter = useQuitterSansEnregistrer(isDirty)
   // Sans le droit, ou pendant l'envoi (la réponse remplacerait une frappe faite entre-temps).
@@ -94,9 +98,12 @@ function FormulaireEntreprise({ parametres }: { parametres: ParametresEntreprise
   )
   const nomsMois = nomsDesMois(langueInterface)
 
-  const enregistrer = handleSubmit(async (valeurs) => {
+  const enregistrer = handleSubmit(async (tout) => {
     setErreurApi(null)
     setEnregistre(false)
+    // Verrouillées : on ne les envoie pas du tout.
+    const { devise: _devise, methodeValorisation: _methode, ...modifiables } = tout
+    const valeurs = verrouille ? modifiables : tout
     try {
       const recus = await appelerApi<ParametresEntreprise>('/entreprise', {
         methode: 'PATCH',
@@ -111,12 +118,19 @@ function FormulaireEntreprise({ parametres }: { parametres: ParametresEntreprise
       // Le nom (barre du haut) et la devise (montants affichés) sont aussi dans la session : elle suit tout de suite.
       if (etat.statut === 'connecte') {
         const { entreprise } = etat.utilisateur
-        if (recus.nom !== entreprise.nom || recus.devise !== entreprise.devise) {
-          mettreAJour({ ...etat.utilisateur, entreprise: { ...entreprise, nom: recus.nom, devise: recus.devise } })
+        const { nom, devise, fuseauHoraire } = recus
+        if (nom !== entreprise.nom || devise !== entreprise.devise || fuseauHoraire !== entreprise.fuseauHoraire) {
+          mettreAJour({ ...etat.utilisateur, entreprise: { ...entreprise, nom, devise, fuseauHoraire } })
         }
       }
     } catch (erreur) {
       setErreurApi(erreur)
+      if (aLeCode(erreur, 'VALORISATION_VERROUILLEE')) {
+        // Valeurs d'origine remises et grisées ; le reste de la saisie est gardé.
+        setVerrouilleDepuis(true)
+        setValue('devise', parametres.devise, { shouldDirty: true })
+        setValue('methodeValorisation', parametres.methodeValorisation, { shouldDirty: true })
+      }
     }
   })
 
@@ -190,7 +204,12 @@ function FormulaireEntreprise({ parametres }: { parametres: ParametresEntreprise
               </Field>
               <Field>
                 <FieldLabel htmlFor="devise">{t('parametres.entreprise.devise')}</FieldLabel>
-                <SelectNatif id="devise" {...register('devise')}>
+                <SelectNatif
+                  id="devise"
+                  disabled={verrouille}
+                  aria-describedby={verrouille ? 'note-verrouille' : undefined}
+                  {...register('devise')}
+                >
                   {DEVISES.map((code) => (
                     <option key={code} value={code}>
                       {t(`parametres.devises.${code}`)}
@@ -217,10 +236,18 @@ function FormulaireEntreprise({ parametres }: { parametres: ParametresEntreprise
                         libelle: t(`parametres.entreprise.methodes.${methode}`),
                       }))}
                       onChange={field.onChange}
+                      desactive={verrouille}
+                      descriptionId={verrouille ? 'note-verrouille' : undefined}
                     />
                   )}
                 />
                 <FieldDescription>{t('parametres.entreprise.methodeAide')}</FieldDescription>
+                {verrouille && (
+                  <p id="note-verrouille" className="flex items-start gap-2 text-sm text-muted-foreground">
+                    <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                    {t('parametres.entreprise.verrouillees')}
+                  </p>
+                )}
               </div>
               <Field data-invalid={!!errors.seuilApprobation} className="sm:max-w-xs">
                 <FieldLabel htmlFor="seuilApprobation">{t('parametres.entreprise.seuil')}</FieldLabel>

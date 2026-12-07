@@ -6,6 +6,7 @@ import { minutes, ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { ArticlesModule } from './articles/articles.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { MouvementsModule } from './mouvements/mouvements.module.js';
 import { DOSSIER_MODELES } from './courriels/dossier-modeles.js';
 import { EntrepriseModule } from './entreprise/entreprise.module.js';
 import { PermissionsModule } from './permissions/permissions.module.js';
@@ -73,6 +74,7 @@ import { SanteModule } from './sante/sante.module.js';
     ReferentielsModule, // /api/v1/emplacements, categories, unites, motifs
     UtilisateursModule, // GET /api/v1/utilisateurs, PATCH /api/v1/utilisateurs/:id
     ArticlesModule, // /api/v1/articles
+    MouvementsModule, // /api/v1/mouvements
   ],
   providers: [
     // Limite de débit appliquée à toutes les routes.

@@ -10,6 +10,12 @@ export const nombreSaisi = (saisie: string) => saisie.trim().replace(',', '.')
 export const nombreAffiche = (nombre: string, langue: string) =>
   langue.startsWith('fr') ? nombre.replace('.', ',') : nombre
 
+/** Quantité reçue de l'API (« 1234.5 ») écrite pour la lecture : « 1 234,5 » en français. */
+export const formaterQuantite = (quantite: string, langue: string) =>
+  new Intl.NumberFormat(langue.startsWith('fr') ? 'fr-CA' : 'en-CA', { maximumFractionDigits: 3 }).format(
+    Number(quantite),
+  )
+
 /**
  * Montant reçu de l'API (« 1.50 ») écrit pour la lecture, avec la devise de l'entreprise :
  * « 1,50 $ » en français, « $1.50 » en anglais ; une autre devise est précisée (« 1,50 $ US »).

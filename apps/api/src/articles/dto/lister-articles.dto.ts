@@ -7,15 +7,21 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
   Min,
   ValidateBy,
   type ValidationArguments,
 } from 'class-validator';
-import { booleenDeRequete, texteOuNull } from '../../commun/transformations.js';
+import { PAR_PAGE } from '../../commun/pagination.js';
+import {
+  booleenDeRequete,
+  sansEspacesAutour,
+  texteOuNull,
+} from '../../commun/transformations.js';
+import { FORMAT_CODE_BARRES } from './article.dto.js';
 
-export const PAR_PAGE = [25, 50, 100] as const;
 export const TRIS = ['nom', 'sku'] as const;
 export const ORDRES = ['asc', 'desc'] as const;
 
@@ -70,6 +76,18 @@ export class ListerArticlesDto {
   @MaxLength(100)
   recherche?: string | null;
 
+  // Pour une douchette : un code scanné ne doit jamais choisir un article par ressemblance.
+  @ApiPropertyOptional({
+    example: '0629999000011',
+    description:
+      'Code-barres exact (majuscules comprises) : au plus un article',
+  })
+  @IsOptional()
+  @Transform(sansEspacesAutour)
+  @IsString()
+  @Matches(FORMAT_CODE_BARRES)
+  codeBarres?: string;
+
   @ApiPropertyOptional({
     format: 'uuid',
     description: 'Une catégorie principale inclut ses sous-catégories',
@@ -88,6 +106,16 @@ export class ListerArticlesDto {
   @IsBoolean()
   @SansCategorieId()
   sansCategorie: boolean = false;
+
+  @ApiPropertyOptional({
+    default: false,
+    description:
+      'true : seulement les articles dont le stock total est sous leur seuil d’alerte',
+  })
+  @IsOptional()
+  @Transform(booleenDeRequete)
+  @IsBoolean()
+  stockBas: boolean = false;
 
   @ApiPropertyOptional({
     default: false,
