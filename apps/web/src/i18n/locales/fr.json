@@ -287,6 +287,7 @@
       "afficherArchives": "Afficher les articles archivés",
       "stock": "Stock",
       "stockBas": "Stock bas",
+      "rupture": "Rupture",
       "stockBasSeulement": "Stock bas seulement",
       "sku": "SKU",
       "nom": "Nom",
@@ -298,6 +299,9 @@
       "effacerFiltres": "Effacer les filtres",
       "nouvel": "Nouvel article",
       "ajoute": "Article ajouté : « {{nom}} ».",
+      "ajouteAvecStock": "Article ajouté : « {{nom}} », avec {{quantite}} à {{emplacement}}.",
+      "stockRefuse": "Le stock de départ n'a pas été enregistré ({{raison}}) : ajoutez-le ci-dessous avec « Nouveau mouvement » → Stock initial.",
+      "stockIncertain": "Le stock de départ n'a peut-être pas été enregistré (pas de réponse du serveur) : vérifiez la carte Stock avant de le saisir de nouveau.",
       "voirFiche": "Voir sa fiche"
     },
     "fiche": {
@@ -369,6 +373,14 @@
       "conversionBase": "L'unité de base n'est pas une unité secondaire.",
       "conversionDouble": "Cette unité est déjà choisie.",
       "facteurInvalide": "Un nombre plus grand que 0, 4 décimales au plus.",
+      "stockDepart": "Stock de départ (facultatif)",
+      "stockDepartAide": "Ce qui est déjà sur l'étagère aujourd'hui, à un emplacement. Les autres emplacements se remplissent ensuite depuis la fiche.",
+      "stockEmplacement": "Emplacement",
+      "stockQuantite": "Quantité (en {{unite}})",
+      "stockCout": "Coût par {{unite}} ({{devise}})",
+      "stockComplet": "Le stock de départ est commencé : remplissez aussi ce champ, ou videz les trois.",
+      "stockQuantiteInvalide": "Une quantité plus grande que 0, 3 décimales au plus.",
+      "stockCoutInvalide": "Un montant positif, 6 décimales au plus.",
       "enregistrer": "Enregistrer",
       "annuler": "Annuler"
     },

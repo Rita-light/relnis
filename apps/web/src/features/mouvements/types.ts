@@ -37,9 +37,4 @@ export interface Motif {
   archive: boolean
 }
 
-/** Un emplacement de GET /emplacements (archivés compris). */
-export interface Emplacement {
-  id: string
-  nom: string
-  archive: boolean
-}
+export type { Emplacement } from '@/shared/types'

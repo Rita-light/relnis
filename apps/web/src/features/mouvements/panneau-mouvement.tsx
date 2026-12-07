@@ -10,7 +10,7 @@ import {
 import { Controller, FormProvider, useForm, useWatch, type FieldError, type FieldPath } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { usePermissions, useSession } from '@/app/session/contexte-session'
-import type { FicheArticle, StockArticle } from '@/features/articles/types'
+import type { FicheArticle, StockArticle } from '@/shared/types'
 import { AttenteLecture } from '@/shared/components/attente-lecture'
 import { ChoixOptions } from '@/shared/components/choix-options'
 import { ErreurChamp, ErreurFormulaire, SuccesFormulaire } from '@/shared/components/messages-formulaire'

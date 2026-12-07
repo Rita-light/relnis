@@ -231,6 +231,130 @@ describe('Articles, formulaire', () => {
     expect(options(within(panneau).getByLabelText('Unité secondaire 2'))).toEqual(['Choisir…', 'Boîte', 'Rouleau'])
   })
 
+  describe('stock de départ (création, pour qui peut saisir un mouvement)', () => {
+    const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+    /** Fausse API d'une personne qui peut saisir ; l'ordre des envois est gardé. */
+    const avecStock = (poster: () => Response | Promise<Response>) => {
+      const ordre: string[] = []
+      const api = avecApi({
+        'GET /auth/moi': () => repondre(200, { ...MARIE, permissions: [...MARIE.permissions, 'mouvements.creer'] }),
+        'GET /emplacements': () =>
+          repondre(200, [
+            { id: 'em-1', nom: 'Entrepôt', archive: false },
+            { id: 'em-9', nom: 'Vieux local', archive: true },
+          ]),
+        'POST /articles': (corps) => {
+          ordre.push('article')
+          return repondre(201, { ...FICHE, ...(corps as object), id: 'a-2' })
+        },
+        'POST /mouvements': () => {
+          ordre.push('mouvement')
+          return poster()
+        },
+        'GET /articles/a-2': () => repondre(200, { ...FICHE, id: 'a-2' }),
+        'GET /articles/a-2/stock': () =>
+          repondre(200, { total: '0', seuilAlerte: null, stockBas: false, emplacements: [] }),
+        'GET /mouvements': () => repondre(200, { mouvements: [], total: 0, page: 1, parPage: 25 }),
+      })
+      return { api, ordre }
+    }
+    /** Le minimum d'un article valide. */
+    const remplirArticle = async (utilisateur: ReturnType<typeof afficherApp>['utilisateur'], panneau: HTMLElement) => {
+      await utilisateur.type(within(panneau).getByLabelText('SKU'), 'VIS-8')
+      await utilisateur.type(within(panneau).getByLabelText('Nom'), 'Vis 8')
+      await utilisateur.selectOptions(within(panneau).getByLabelText('Unité de base'), 'Pièce (pc)')
+    }
+
+    it('l’article, puis son stock initial : corps, clé UUID, message sur la liste', async () => {
+      const { api, ordre } = avecStock(() =>
+        repondre(201, { id: 'm-1', numero: 'MVT-2026-000001', quantite: '12', emplacement: { nom: 'Entrepôt' } }),
+      )
+      const { utilisateur, panneau } = await ouvrirCreation()
+
+      await remplirArticle(utilisateur, panneau)
+      const emplacement = within(panneau).getByLabelText('Emplacement')
+      expect(within(emplacement).queryByRole('option', { name: 'Vieux local' })).not.toBeInTheDocument()
+      await utilisateur.selectOptions(emplacement, 'Entrepôt')
+      await utilisateur.type(within(panneau).getByLabelText('Quantité (en pc)'), '12')
+      await utilisateur.type(within(panneau).getByLabelText('Coût par pc (CAD)'), '2,5')
+      await utilisateur.click(within(panneau).getByRole('button', { name: 'Enregistrer' }))
+
+      expect(await screen.findByText(/Article ajouté : « Vis 8 », avec 12 pc à Entrepôt\./)).toBeInTheDocument()
+      expect(ordre).toEqual(['article', 'mouvement'])
+      expect(api.dernierCorps('POST /articles')).not.toHaveProperty('stockQuantite')
+      expect(api.dernierCorps('POST /mouvements')).toEqual({
+        type: 'STOCK_INITIAL',
+        articleId: 'a-2',
+        emplacementId: 'em-1',
+        quantite: '12',
+        coutUnitaire: '2.5',
+      })
+      expect(api.entetes('POST /mouvements', 'Idempotency-Key')[0]).toMatch(UUID)
+    })
+
+    it('stock refusé : l’article reste créé une seule fois, et sa fiche s’ouvre avec la raison', async () => {
+      const { api } = avecStock(() => repondre(400, { code: 'EMPLACEMENT_INVALIDE' }))
+      const { utilisateur, panneau, routeur } = await ouvrirCreation()
+
+      await remplirArticle(utilisateur, panneau)
+      await utilisateur.selectOptions(within(panneau).getByLabelText('Emplacement'), 'Entrepôt')
+      await utilisateur.type(within(panneau).getByLabelText('Quantité (en pc)'), '12')
+      await utilisateur.type(within(panneau).getByLabelText('Coût par pc (CAD)'), '2')
+      await utilisateur.click(within(panneau).getByRole('button', { name: 'Enregistrer' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        "Article ajouté : « Vis 8 ». Le stock de départ n'a pas été enregistré (Cet emplacement n'existe plus ou est archivé.)",
+      )
+      expect(routeur.state.location.pathname).toBe('/articles/a-2')
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(api.nombre('POST /articles')).toBe(1)
+      // Lu une fois : retiré de l'historique (une actualisation ne le remontre pas), le retour vers la liste gardé.
+      await vi.waitFor(() => expect(routeur.state.location.state).toEqual({ retour: '' }))
+      expect(screen.getByRole('link', { name: 'Retour aux articles' })).toHaveAttribute('href', '/articles')
+    })
+
+    it('pas de réponse pour le stock : on ne sait pas s’il est passé, on le dit', async () => {
+      avecStock(() => Promise.reject(new TypeError('réseau coupé')))
+      const { utilisateur, panneau } = await ouvrirCreation()
+
+      await remplirArticle(utilisateur, panneau)
+      await utilisateur.selectOptions(within(panneau).getByLabelText('Emplacement'), 'Entrepôt')
+      await utilisateur.type(within(panneau).getByLabelText('Quantité (en pc)'), '12')
+      await utilisateur.type(within(panneau).getByLabelText('Coût par pc (CAD)'), '2')
+      await utilisateur.click(within(panneau).getByRole('button', { name: 'Enregistrer' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        "Le stock de départ n'a peut-être pas été enregistré (pas de réponse du serveur) : vérifiez la carte Stock",
+      )
+    })
+
+    it('commencé mais incomplet : refusé avant tout envoi ; vide : l’article seul', async () => {
+      const { api } = avecStock(() => repondre(201, {}))
+      const { utilisateur, panneau } = await ouvrirCreation()
+
+      await remplirArticle(utilisateur, panneau)
+      await utilisateur.type(within(panneau).getByLabelText('Quantité (en pc)'), '12')
+      await utilisateur.click(within(panneau).getByRole('button', { name: 'Enregistrer' }))
+      expect(
+        await within(panneau).findAllByText(
+          'Le stock de départ est commencé : remplissez aussi ce champ, ou videz les trois.',
+        ),
+      ).toHaveLength(2)
+      expect(api.nombre('POST /articles')).toBe(0)
+
+      await utilisateur.clear(within(panneau).getByLabelText('Quantité (en pc)'))
+      await utilisateur.click(within(panneau).getByRole('button', { name: 'Enregistrer' }))
+      expect(await screen.findByText(/Article ajouté : « Vis 8 »\./)).toBeInTheDocument()
+      expect(api.nombre('POST /mouvements')).toBe(0)
+    })
+
+    it('sans le droit de saisir, ou en modification : pas de stock de départ', async () => {
+      avecApi()
+      const { panneau } = await ouvrirCreation()
+      expect(within(panneau).queryByText('Stock de départ (facultatif)')).not.toBeInTheDocument()
+    })
+  })
+
   it('fermer avec une saisie en cours demande confirmation', async () => {
     avecApi()
     const { utilisateur, panneau } = await ouvrirCreation()

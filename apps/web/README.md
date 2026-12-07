@@ -19,11 +19,11 @@ Installation : voir le [README principal](../../README.md). Commandes à lancer 
 | --- | --- |
 | `app/` | Démarrage, routes, session, thème, cadre des écrans connectés (`cadre/`), écrans globaux (chargement, page introuvable, accès refusé…) |
 | `features/<fonctionnalité>/` | Pages et composants d'une seule fonctionnalité (`auth`, `accueil`, `profil`, `parametres`…) |
-| `shared/` | Ce que plusieurs fonctionnalités utilisent : `ui/` (shadcn, généré), `components/`, `lib/` |
+| `shared/` | Ce que plusieurs fonctionnalités utilisent : `ui/` (shadcn, généré), `components/`, `lib/`, `types.ts` (réponses de l'API lues par plusieurs fonctionnalités) |
 | `i18n/` | Configuration des langues et textes (`locales/`) |
 | `test/` | Préparation des tests et outils partagés (fausse API qui garde corps, paramètres et en-têtes ; montage de l'application) |
 
-Un fichier vit dans sa fonctionnalité ; il monte dans `shared/` seulement quand une deuxième fonctionnalité en a besoin. Une fonctionnalité n'importe pas l'intérieur d'une autre. Dossiers à plat tant qu'ils restent petits. Tests à côté du fichier testé (`*.spec.tsx`).
+Un fichier vit dans sa fonctionnalité ; il monte dans `shared/` seulement quand une deuxième fonctionnalité en a besoin. Une fonctionnalité n'importe pas l'intérieur d'une autre (règles, types, fonctions) ; seule exception, afficher son composant principal (ex. le panneau de saisie d'un mouvement sur la fiche d'un article). Dossiers à plat tant qu'ils restent petits. Tests à côté du fichier testé (`*.spec.tsx`).
 
 ## Règles
 

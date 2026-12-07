@@ -1,5 +1,5 @@
 import { act, screen, within } from '@testing-library/react'
-import type { FicheArticle, LigneArticle } from '@/features/articles/types'
+import type { FicheArticle, LigneArticle } from '@/shared/types'
 import { afficherApp, MARIE, repondre, simulerApi } from '@/test/outils'
 import type { Mouvement } from './types'
 

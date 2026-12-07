@@ -188,6 +188,31 @@ describe('Articles, fiche', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Té cuivre 1/2 po' })).toBeInTheDocument()
   })
 
+  it('carte Stock : « Rupture » quand il n’en reste plus, même sans seuil', async () => {
+    avecFiche(MARIE.permissions, {
+      'GET /articles/a-1/stock': () =>
+        repondre(200, { total: '0', seuilAlerte: null, stockBas: false, emplacements: [] }),
+    })
+    afficherApp('/articles/a-1')
+
+    const carte = await screen.findByRole('region', { name: 'Stock' })
+    expect(await within(carte).findByText('Rupture')).toBeInTheDocument()
+    expect(within(carte).queryByText('Stock bas')).not.toBeInTheDocument()
+  })
+
+  it('carte Stock d’un article archivé : pas de « Rupture » (comme dans la liste)', async () => {
+    avecFiche(MARIE.permissions, {
+      'GET /articles/a-1': () => repondre(200, { ...FICHE, archive: true }),
+      'GET /articles/a-1/stock': () =>
+        repondre(200, { total: '0', seuilAlerte: null, stockBas: false, emplacements: [] }),
+    })
+    afficherApp('/articles/a-1')
+
+    const carte = await screen.findByRole('region', { name: 'Stock' })
+    await within(carte).findByText('0 pc')
+    expect(within(carte).queryByText('Rupture')).not.toBeInTheDocument()
+  })
+
   it('carte Stock : total, seuil, stock bas, emplacements utiles ; les vides et archivés sur demande', async () => {
     avecFiche()
     const { utilisateur } = afficherApp('/articles/a-1')

@@ -3,13 +3,21 @@ import { LoaderCircle, Plus, Trash2 } from 'lucide-react'
 import { Controller, useFieldArray, useForm, useWatch, type FieldError, type FieldPath } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { useSession } from '@/app/session/contexte-session'
+import { usePeut, useSession } from '@/app/session/contexte-session'
 import { AttenteLecture } from '@/shared/components/attente-lecture'
 import { ErreurChamp, ErreurFormulaire } from '@/shared/components/messages-formulaire'
 import { SelectNatif } from '@/shared/components/select-natif'
 import { appelerApi, ErreurApi } from '@/shared/lib/api'
 import { useLecture } from '@/shared/lib/lecture'
-import { FORMAT_MONTANT, nombreAffiche, nombreSaisi } from '@/shared/lib/montants'
+import {
+  FORMAT_COUT,
+  FORMAT_MONTANT,
+  FORMAT_QUANTITE_SAISIE,
+  formaterQuantite,
+  nombreAffiche,
+  nombreSaisi,
+} from '@/shared/lib/montants'
+import type { Emplacement } from '@/shared/types'
 import { Button } from '@/shared/ui/button'
 import { Field, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/shared/ui/field'
 import { Input } from '@/shared/ui/input'
@@ -39,7 +47,17 @@ interface Valeurs {
   seuilAlerte: string
   codesBarres: string[]
   conversions: { uniteId: string; facteur: string }[]
+  // Stock de départ, à la création seulement : facultatif, mais complet s'il est commencé.
+  stockEmplacementId: string
+  stockQuantite: string
+  stockCout: string
 }
+
+/** Résultat du stock de départ : enregistré (pour le message), ou refusé (l'article, lui, est créé). */
+export type ResultatStock = { quantite: string; emplacement: string } | { erreur: unknown }
+
+/** Un champ du stock de départ est rempli : les trois deviennent obligatoires. */
+const stockCommence = (v: Valeurs) => v.stockEmplacementId !== '' || !!v.stockQuantite.trim() || !!v.stockCout.trim()
 
 const valeursInitiales = (article: FicheArticle | undefined, langue: string): Valeurs => ({
   sku: article?.sku ?? '',
@@ -54,6 +72,9 @@ const valeursInitiales = (article: FicheArticle | undefined, langue: string): Va
     uniteId: c.unite.id,
     facteur: nombreAffiche(c.facteur, langue),
   })),
+  stockEmplacementId: '',
+  stockQuantite: '',
+  stockCout: '',
 })
 
 /** Ce qui part à l'API : champs vides à null, nombres avec un point ; l'unité de base, à la création seulement. */
@@ -83,38 +104,46 @@ const ID_FORMULAIRE = 'formulaire-article'
 interface Proprietes {
   article?: FicheArticle // absent : création
   fermer: () => void // demande de fermeture (confirmée si la saisie n'est pas enregistrée)
-  /** Enregistré : la fiche renvoyée par l'API. */
-  termine: (fiche: FicheArticle) => void
+  /** Enregistré : la fiche renvoyée par l'API, et le stock de départ s'il y en avait un. */
+  termine: (fiche: FicheArticle, stock?: ResultatStock) => void
   /** Prévient le panneau quand la saisie diffère de ce qui est enregistré. */
   signalerModification: (modifie: boolean) => void
 }
 
-/** Contenu du panneau d'un article : lit les catégories et les unités, puis affiche le formulaire. */
+/** Contenu du panneau d'un article : lit les catégories et les unités (et les emplacements), puis le formulaire. */
 export function PanneauArticle(proprietes: Proprietes) {
   const { t } = useTranslation()
+  // Stock de départ : à la création, pour qui peut saisir un mouvement.
+  const avecStock = usePeut('mouvements.creer') && !proprietes.article
   const categories = useLecture<Categorie[]>('/categories')
   const unites = useLecture<Unite[]>('/unites')
+  const emplacements = useLecture<Emplacement[]>(avecStock ? '/emplacements' : null)
 
   const titre = (
     <SheetTitle className="pr-8 text-lg font-semibold">
       {t(proprietes.article ? 'articles.formulaire.modifier' : 'articles.formulaire.nouveau')}
     </SheetTitle>
   )
-  const enAttente = categories.lecture.statut !== 'pret' ? categories : unites
+  const enAttente = [categories, unites, ...(avecStock ? [emplacements] : [])].find((l) => l.lecture.statut !== 'pret')
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {categories.lecture.statut === 'pret' && unites.lecture.statut === 'pret' ? (
+      {categories.lecture.statut === 'pret' && unites.lecture.statut === 'pret' && !enAttente ? (
         <FormulaireArticle
           {...proprietes}
           titre={titre}
           categories={categories.lecture.donnees}
           unites={unites.lecture.donnees}
+          emplacements={
+            avecStock && emplacements.lecture.statut === 'pret'
+              ? emplacements.lecture.donnees.filter((e) => !e.archive)
+              : null
+          }
         />
       ) : (
         <div className="flex flex-col gap-5 p-6">
           {titre}
-          <AttenteLecture lecture={enAttente.lecture} relire={enAttente.relire} />
+          {enAttente && <AttenteLecture lecture={enAttente.lecture} relire={enAttente.relire} />}
         </div>
       )}
     </div>
@@ -125,11 +154,17 @@ function FormulaireArticle({
   article,
   categories,
   unites,
+  emplacements,
   fermer,
   termine,
   signalerModification,
   titre,
-}: Proprietes & { categories: Categorie[]; unites: Unite[]; titre: ReactNode }) {
+}: Proprietes & {
+  categories: Categorie[]
+  unites: Unite[]
+  emplacements: Emplacement[] | null // null : pas de stock de départ (modification, ou sans le droit)
+  titre: ReactNode
+}) {
   const { t, i18n } = useTranslation()
   const langue = i18n.resolvedLanguage ?? 'fr'
   const { etat } = useSession()
@@ -162,17 +197,42 @@ function FormulaireArticle({
   const unitesSecondaires = unites.filter((u) => u.id !== uniteBaseId && (!u.archive || dejaSecondaires.has(u.id)))
   const libelleUnite = (u: Unite) => `${u.nom} (${u.symbole})`
 
+  /** Le stock de départ, une fois l'article créé : un mouvement « stock initial ». */
+  const creerStockDeDepart = async (fiche: FicheArticle, v: Valeurs): Promise<ResultatStock> => {
+    try {
+      const mouvement = await appelerApi<{ quantite: string; emplacement: { nom: string } }>('/mouvements', {
+        methode: 'POST',
+        corps: {
+          type: 'STOCK_INITIAL',
+          articleId: fiche.id,
+          emplacementId: v.stockEmplacementId,
+          quantite: nombreSaisi(v.stockQuantite),
+          coutUnitaire: nombreSaisi(v.stockCout),
+        },
+        entetes: { 'Idempotency-Key': crypto.randomUUID() },
+      })
+      return {
+        quantite: `${formaterQuantite(mouvement.quantite, langue)} ${fiche.uniteBase.symbole}`,
+        emplacement: mouvement.emplacement.nom,
+      }
+    } catch (erreur) {
+      return { erreur }
+    }
+  }
+
   const enregistrer = handleSubmit(async (valeurs) => {
     setErreurApi(null)
     setSkuArchive(null)
     setChampRefuse(null)
     try {
-      termine(
-        await appelerApi<FicheArticle>(article ? `/articles/${article.id}` : '/articles', {
-          methode: article ? 'PATCH' : 'POST',
-          corps: corpsDe(valeurs, !article),
-        }),
-      )
+      const fiche = await appelerApi<FicheArticle>(article ? `/articles/${article.id}` : '/articles', {
+        methode: article ? 'PATCH' : 'POST',
+        corps: corpsDe(valeurs, !article),
+      })
+      // Article créé : son stock de départ ne peut plus faire échouer le formulaire (sinon un nouvel
+      // envoi recréerait l'article) ; un refus est transmis, et la liste ouvre alors la fiche.
+      if (emplacements && stockCommence(valeurs)) termine(fiche, await creerStockDeDepart(fiche, valeurs))
+      else termine(fiche)
     } catch (erreur) {
       if (!(erreur instanceof ErreurApi)) {
         setErreurApi(erreur)
@@ -474,6 +534,86 @@ function FormulaireArticle({
                   {t('articles.formulaire.ajouterConversion')}
                 </Button>
               </FieldSet>
+
+              {emplacements && (
+                <FieldSet>
+                  <FieldLegend>{t('articles.formulaire.stockDepart')}</FieldLegend>
+                  <FieldDescription>{t('articles.formulaire.stockDepartAide')}</FieldDescription>
+                  <Field data-invalid={!!errors.stockEmplacementId}>
+                    <FieldLabel htmlFor="article-stock-emplacement">
+                      {t('articles.formulaire.stockEmplacement')}
+                    </FieldLabel>
+                    <SelectNatif
+                      id="article-stock-emplacement"
+                      aria-invalid={!!errors.stockEmplacementId}
+                      {...register('stockEmplacementId', {
+                        validate: { requis: (e, tout) => !stockCommence(tout) || e !== '' },
+                      })}
+                    >
+                      <option value="">{t('articles.formulaire.choisir')}</option>
+                      {emplacements.map((e) => (
+                        <option key={e.id} value={e.id}>
+                          {e.nom}
+                        </option>
+                      ))}
+                    </SelectNatif>
+                    <ErreurChamp
+                      erreur={errors.stockEmplacementId}
+                      message={message(errors.stockEmplacementId, { requis: t('articles.formulaire.stockComplet') })}
+                    />
+                  </Field>
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <Field data-invalid={!!errors.stockQuantite}>
+                      <FieldLabel htmlFor="article-stock-quantite">
+                        {t('articles.formulaire.stockQuantite', { unite: uniteBase?.symbole ?? '' })}
+                      </FieldLabel>
+                      <Input
+                        id="article-stock-quantite"
+                        inputMode="decimal"
+                        autoComplete="off"
+                        aria-invalid={!!errors.stockQuantite}
+                        {...register('stockQuantite', {
+                          validate: {
+                            requis: (q, tout) => !stockCommence(tout) || q.trim() !== '',
+                            format: (q) => !q.trim() || FORMAT_QUANTITE_SAISIE.test(nombreSaisi(q)),
+                          },
+                        })}
+                      />
+                      <ErreurChamp
+                        erreur={errors.stockQuantite}
+                        message={message(errors.stockQuantite, {
+                          requis: t('articles.formulaire.stockComplet'),
+                          format: t('articles.formulaire.stockQuantiteInvalide'),
+                        })}
+                      />
+                    </Field>
+                    <Field data-invalid={!!errors.stockCout}>
+                      <FieldLabel htmlFor="article-stock-cout">
+                        {t('articles.formulaire.stockCout', { unite: uniteBase?.symbole ?? '', devise })}
+                      </FieldLabel>
+                      <Input
+                        id="article-stock-cout"
+                        inputMode="decimal"
+                        autoComplete="off"
+                        aria-invalid={!!errors.stockCout}
+                        {...register('stockCout', {
+                          validate: {
+                            requis: (c, tout) => !stockCommence(tout) || c.trim() !== '',
+                            format: (c) => !c.trim() || FORMAT_COUT.test(nombreSaisi(c)),
+                          },
+                        })}
+                      />
+                      <ErreurChamp
+                        erreur={errors.stockCout}
+                        message={message(errors.stockCout, {
+                          requis: t('articles.formulaire.stockComplet'),
+                          format: t('articles.formulaire.stockCoutInvalide'),
+                        })}
+                      />
+                    </Field>
+                  </div>
+                </FieldSet>
+              )}
             </FieldGroup>
           </form>
         </fieldset>
