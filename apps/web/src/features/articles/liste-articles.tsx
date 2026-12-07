@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { Archive, ArrowDown, ArrowUp, ArrowUpDown, Package, Plus, Search, TriangleAlert } from 'lucide-react'
+import { Archive, ArrowDown, ArrowUp, ArrowUpDown, Package, Plus, Search } from 'lucide-react'
 import { cn } from 'cn'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
@@ -17,8 +17,11 @@ import { usePanneau } from '@/shared/lib/panneau'
 import { Button } from '@/shared/ui/button'
 import { Checkbox } from '@/shared/ui/checkbox'
 import { Input } from '@/shared/ui/input'
+import { BadgeStock } from './badge-stock'
 import { cheminCategorie, RETRAIT, rangerCategories } from './categories'
 import { cheminApi, filtreActif, lireFiltres, RECHERCHE_MAX, versAdresse, type Filtres } from './filtres'
+import { cleErreur } from '@/shared/lib/erreurs'
+import { suiteApresEchec } from '@/shared/lib/idempotence'
 import { PanneauArticle } from './panneau-article'
 import { useRechercheDifferee } from './recherche-differee'
 import type { Categorie, EtatNavigation, PageArticles } from './types'
@@ -90,6 +93,16 @@ export function ListeArticles() {
   }, [location, naviguer])
   /** Lien vers une fiche : elle garde la recherche, les filtres et la page, pour y revenir. */
   const etatVersFiche: EtatNavigation = { retour: location.search }
+  // Fiche à ouvrir dans un effet, après l'affichage qui a fermé le panneau : naviguer tout de suite
+  // serait bloqué par sa garde « quitter sans enregistrer », encore active.
+  const [ficheAOuvrir, setFicheAOuvrir] = useState<{ id: string; avertissement: string } | null>(null)
+  useEffect(() => {
+    if (ficheAOuvrir) {
+      void naviguer(`/articles/${ficheAOuvrir.id}`, {
+        state: { retour: location.search, avertissement: ficheAOuvrir.avertissement } satisfies EtatNavigation,
+      })
+    }
+  }, [ficheAOuvrir, naviguer, location.search])
 
   /** Change des filtres ; la page revient à 1, sauf quand on change la page elle-même. */
   const changer = useCallback(
@@ -304,12 +317,8 @@ export function ListeArticles() {
                       </td>
                       <td className="py-2 pr-3 text-right whitespace-nowrap tabular-nums">
                         <span className="inline-flex items-center justify-end gap-2">
-                          {article.stockBas && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-alerte px-2 py-0.5 text-xs text-alerte-foreground">
-                              <TriangleAlert aria-hidden="true" className="size-3" />
-                              {t('articles.liste.stockBas')}
-                            </span>
-                          )}
+                          {/* Un article archivé ne se commande plus : pas d'état de stock. */}
+                          {!article.archive && <BadgeStock stock={article.stock} stockBas={article.stockBas} />}
                           {`${formaterQuantite(article.stock, langue)} ${article.uniteBase.symbole}`}
                         </span>
                       </td>
@@ -336,11 +345,25 @@ export function ListeArticles() {
           <PanneauArticle
             fermer={panneau.fermer}
             signalerModification={panneau.signalerModification}
-            termine={(fiche) => {
+            termine={(fiche, stock) => {
               panneau.termine()
+              // Article créé mais stock de départ refusé : sa fiche, avec la raison et la marche à suivre.
+              if (stock && 'erreur' in stock) {
+                const raison =
+                  suiteApresEchec(stock.erreur) === 'garder'
+                    ? t('articles.liste.stockIncertain')
+                    : t('articles.liste.stockRefuse', { raison: t(cleErreur(stock.erreur)) })
+                setFicheAOuvrir({
+                  id: fiche.id,
+                  avertissement: `${t('articles.liste.ajoute', { nom: fiche.nom })} ${raison}`,
+                })
+                return
+              }
               setMessage(
                 <>
-                  {t('articles.liste.ajoute', { nom: fiche.nom })}{' '}
+                  {stock
+                    ? t('articles.liste.ajouteAvecStock', { nom: fiche.nom, ...stock })
+                    : t('articles.liste.ajoute', { nom: fiche.nom })}{' '}
                   <Link to={`/articles/${fiche.id}`} state={etatVersFiche} className="font-medium underline">
                     {t('articles.liste.voirFiche')}
                   </Link>

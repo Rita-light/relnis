@@ -3,8 +3,8 @@ import { LoaderCircle, ScanBarcode } from 'lucide-react'
 import { cn } from 'cn'
 import { useTranslation } from 'react-i18next'
 import { usePeut } from '@/app/session/contexte-session'
-import type { LigneArticle, PageArticles } from '@/features/articles/types'
 import { appelerApi } from '@/shared/lib/api'
+import type { LigneArticle, PageArticles } from '@/shared/types'
 import { Input } from '@/shared/ui/input'
 
 /** L'article choisi : ce que la saisie d'un mouvement en a besoin. */

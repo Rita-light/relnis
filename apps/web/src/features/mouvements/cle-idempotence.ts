@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { suiteApresEchec } from './regles'
+import { suiteApresEchec } from '@/shared/lib/idempotence'
 
 /**
  * La clé Idempotency-Key d'une saisie : la même tant que l'envoi peut être un doublon du précédent,

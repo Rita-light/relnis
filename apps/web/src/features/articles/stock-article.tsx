@@ -1,22 +1,22 @@
 import { useState } from 'react'
-import { History, TriangleAlert, Warehouse } from 'lucide-react'
+import { History, Warehouse } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { useSession } from '@/app/session/contexte-session'
-import { texteQuantite } from '@/features/mouvements/quantite'
 import { AttenteLecture } from '@/shared/components/attente-lecture'
 import { Carte } from '@/shared/components/carte'
 import { formaterDateHeure } from '@/shared/lib/dates'
 import { useLecture } from '@/shared/lib/lecture'
-import { formaterPrix, formaterQuantite } from '@/shared/lib/montants'
+import { formaterPrix, formaterQuantite, texteQuantite } from '@/shared/lib/montants'
 import { Checkbox } from '@/shared/ui/checkbox'
+import { BadgeStock } from './badge-stock'
 import type { MouvementRecent, StockArticle } from './types'
 
 /** Combien de mouvements récents la fiche montre (pris dans une page de 25, la plus petite de l'API). */
 const RECENTS = 10
 
 /** Le stock de l'article : total, seuil, par emplacement ; coût et valeur si l'API les envoie (couts.voir). */
-export function CarteStock({ articleId, symbole }: { articleId: string; symbole: string }) {
+export function CarteStock({ articleId, symbole, archive }: { articleId: string; symbole: string; archive: boolean }) {
   const { t, i18n } = useTranslation()
   const { etat } = useSession()
   const { lecture, relire } = useLecture<StockArticle>(`/articles/${articleId}/stock`)
@@ -43,12 +43,8 @@ export function CarteStock({ articleId, symbole }: { articleId: string; symbole:
     <Carte titre={t('articles.stock.titre')} icone={Warehouse}>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <p className="text-2xl font-semibold tabular-nums">{quantite(stock.total)}</p>
-        {stock.stockBas && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-alerte px-2 py-0.5 text-xs text-alerte-foreground">
-            <TriangleAlert aria-hidden="true" className="size-3" />
-            {t('articles.liste.stockBas')}
-          </span>
-        )}
+        {/* Un article archivé ne se commande plus : pas d'état de stock (comme dans la liste). */}
+        {!archive && <BadgeStock stock={stock.total} stockBas={stock.stockBas} />}
         {stock.seuilAlerte && (
           <p className="text-sm text-muted-foreground">
             {t('articles.stock.seuil', { quantite: quantite(stock.seuilAlerte) })}

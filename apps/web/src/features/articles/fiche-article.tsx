@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import {
   Archive,
   ArchiveRestore,
@@ -10,6 +10,7 @@ import {
   Pencil,
   Ruler,
   Trash2,
+  TriangleAlert,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
@@ -60,6 +61,14 @@ function Fiche({ id }: { id: string }) {
   const saisie = usePanneau(0) // numéro d'ouverture : un formulaire neuf à chaque fois
   const [versionStock, setVersionStock] = useState(0)
   const [message, setMessage] = useState<string | null>(null)
+  // Transmis à l'arrivée (ex. article créé, stock de départ refusé) ; lu une fois, puis retiré de l'historique.
+  const [avertissement] = useState(() => (location.state as EtatNavigation | null)?.avertissement ?? null)
+  useEffect(() => {
+    const recu = location.state as EtatNavigation | null
+    if (recu?.avertissement) {
+      void naviguer({ pathname: location.pathname }, { replace: true, state: { retour: recu.retour } })
+    }
+  }, [location, naviguer])
   const [erreurAction, setErreurAction] = useState<unknown>(null)
   const [confirmerSuppression, setConfirmerSuppression] = useState(false)
   const [occupe, setOccupe] = useState(false)
@@ -174,6 +183,15 @@ function Fiche({ id }: { id: string }) {
           )}
         </div>
       </div>
+      {avertissement && (
+        <p
+          role="alert"
+          className="flex items-start gap-2 rounded-lg bg-alerte px-3 py-2 text-sm text-alerte-foreground"
+        >
+          <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          {avertissement}
+        </p>
+      )}
       {message && <SuccesFormulaire>{message}</SuccesFormulaire>}
       <ErreurFormulaire erreur={erreurAction} />
 
@@ -211,7 +229,12 @@ function Fiche({ id }: { id: string }) {
       </Carte>
 
       {/* Relues après chaque mouvement saisi ici. */}
-      <CarteStock key={`stock-${versionStock}`} articleId={article.id} symbole={article.uniteBase.symbole} />
+      <CarteStock
+        key={`stock-${versionStock}`}
+        articleId={article.id}
+        symbole={article.uniteBase.symbole}
+        archive={article.archive}
+      />
       <DerniersMouvements
         key={`mouvements-${versionStock}`}
         articleId={article.id}

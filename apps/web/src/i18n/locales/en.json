@@ -287,6 +287,7 @@
       "afficherArchives": "Show archived items",
       "stock": "Stock",
       "stockBas": "Low stock",
+      "rupture": "Out of stock",
       "stockBasSeulement": "Low stock only",
       "sku": "SKU",
       "nom": "Name",
@@ -298,6 +299,9 @@
       "effacerFiltres": "Clear filters",
       "nouvel": "New item",
       "ajoute": "Item added: “{{nom}}”.",
+      "ajouteAvecStock": "Item added: “{{nom}}”, with {{quantite}} at {{emplacement}}.",
+      "stockRefuse": "The opening stock wasn't recorded ({{raison}}): add it below with “New movement” → Opening stock.",
+      "stockIncertain": "The opening stock may not have been recorded (no answer from the server): check the Stock card before entering it again.",
       "voirFiche": "View it"
     },
     "fiche": {
@@ -369,6 +373,14 @@
       "conversionBase": "The base unit can't be a secondary unit.",
       "conversionDouble": "This unit is already chosen.",
       "facteurInvalide": "A number greater than 0, 4 decimals at most.",
+      "stockDepart": "Opening stock (optional)",
+      "stockDepartAide": "What is already on the shelf today, at one location. Other locations are filled in afterwards from the item's page.",
+      "stockEmplacement": "Location",
+      "stockQuantite": "Quantity (in {{unite}})",
+      "stockCout": "Cost per {{unite}} ({{devise}})",
+      "stockComplet": "Opening stock is started: fill in this field too, or clear all three.",
+      "stockQuantiteInvalide": "A quantity greater than 0, 3 decimals at most.",
+      "stockCoutInvalide": "A positive amount, 6 decimals at most.",
       "enregistrer": "Save",
       "annuler": "Cancel"
     },

@@ -76,6 +76,32 @@ describe('Articles, liste', () => {
     expect(screen.getByText('1 à 2 sur 2')).toBeInTheDocument()
   })
 
+  it('« Rupture » à 0 ou moins, même sans seuil, avant « Stock bas » ; rien sur un article archivé', async () => {
+    avecArticles((p) =>
+      pageDe(
+        [
+          ligne(1, { stock: '0' }),
+          ligne(2, { stock: '-2', stockBas: true }),
+          ligne(3, { stock: '5', stockBas: true }),
+          ligne(4, { stock: '5' }),
+          ligne(5, { stock: '0', archive: true }),
+        ],
+        p,
+      ),
+    )
+    afficherApp('/articles?archives=true')
+
+    const etat = async (nom: string) => {
+      const rangee = (await screen.findByRole('rowheader', { name: new RegExp(`^${nom}`) })).closest('tr')!
+      return ['Rupture', 'Stock bas'].filter((texte) => within(rangee).queryByText(texte))
+    }
+    expect(await etat('Vis 1')).toEqual(['Rupture'])
+    expect(await etat('Vis 2')).toEqual(['Rupture'])
+    expect(await etat('Vis 3')).toEqual(['Stock bas'])
+    expect(await etat('Vis 4')).toEqual([])
+    expect(await etat('Vis 5')).toEqual([])
+  })
+
   it('cherche une fois la saisie finie (pas à chaque lettre), sans ajouter d’entrée d’historique', async () => {
     const api = avecArticles((p) => pageDe(p.get('recherche') === 'vis' ? [ligne(7)] : [ECROU, ligne(7)], p))
     const { routeur, utilisateur } = afficherApp('/articles?page=2')

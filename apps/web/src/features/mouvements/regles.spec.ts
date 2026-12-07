@@ -1,5 +1,4 @@
-import { ErreurApi } from '@/shared/lib/api'
-import { multiplier, suiteApresEchec, tombeJuste } from './regles'
+import { multiplier, tombeJuste } from './regles'
 
 describe('règles de saisie d’un mouvement', () => {
   it('multiplie exactement, sans erreur d’arrondi ni zéros inutiles', () => {
@@ -14,15 +13,5 @@ describe('règles de saisie d’un mouvement', () => {
     expect(tombeJuste('75')).toBe(true)
     expect(tombeJuste('0.125')).toBe(true)
     expect(tombeJuste('0.00625')).toBe(false)
-  })
-
-  it('clé après un échec : neuve après CLE_DEJA_UTILISEE, gardée si le résultat est inconnu', () => {
-    expect(suiteApresEchec(new ErreurApi(409, 'CLE_DEJA_UTILISEE'))).toBe('renouveler')
-    expect(suiteApresEchec(new ErreurApi(409, 'STOCK_INSUFFISANT'))).toBe('renouvelerSiModifie')
-    expect(suiteApresEchec(new ErreurApi(400, 'MOTIF_REQUIS'))).toBe('renouvelerSiModifie')
-    expect(suiteApresEchec(new ErreurApi(0, 'ERREUR_RESEAU'))).toBe('garder')
-    expect(suiteApresEchec(new ErreurApi(503, 'SERVICE_INDISPONIBLE'))).toBe('garder')
-    expect(suiteApresEchec(new ErreurApi(429, 'TROP_DE_DEMANDES'))).toBe('garder')
-    expect(suiteApresEchec(new Error('inattendue'))).toBe('garder')
   })
 })

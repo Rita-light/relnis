@@ -1,5 +1,5 @@
 import type { FieldError } from 'react-hook-form'
-import type { FicheArticle } from '@/features/articles/types'
+import type { FicheArticle } from '@/shared/types'
 import type { ArticleChoisi } from './choix-article'
 import type { TypeMouvement } from './types'
 
