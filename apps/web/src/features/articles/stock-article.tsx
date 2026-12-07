@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { History, TriangleAlert, Warehouse } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { useSession } from '@/app/session/contexte-session'
+import { texteQuantite } from '@/features/mouvements/quantite'
 import { AttenteLecture } from '@/shared/components/attente-lecture'
 import { Carte } from '@/shared/components/carte'
 import { formaterDateHeure } from '@/shared/lib/dates'
@@ -109,7 +111,7 @@ export function CarteStock({ articleId, symbole }: { articleId: string; symbole:
 export function DerniersMouvements({ articleId, symbole }: { articleId: string; symbole: string }) {
   const { t, i18n } = useTranslation()
   const { etat } = useSession()
-  const { lecture, relire } = useLecture<{ mouvements: MouvementRecent[] }>(
+  const { lecture, relire } = useLecture<{ mouvements: MouvementRecent[]; total: number }>(
     `/mouvements?articleId=${articleId}&parPage=25`,
   )
   const langue = i18n.resolvedLanguage ?? 'fr'
@@ -122,16 +124,9 @@ export function DerniersMouvements({ articleId, symbole }: { articleId: string; 
       ) : lecture.donnees.mouvements.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('articles.mouvements.aucun')}</p>
       ) : (
-        <ul className="flex flex-col divide-y divide-border/40 text-sm">
-          {lecture.donnees.mouvements.slice(0, RECENTS).map((m) => {
-            const signe = Number(m.quantite) > 0 ? '+' : '−'
-            const enBase = `${signe}${formaterQuantite(m.quantite.replace('-', ''), langue)} ${symbole}`
-            // Saisi dans une autre unité : ce qui a été tapé, entre parenthèses (« +75 pc (3 bte) »).
-            const saisie =
-              m.uniteSaisie.symbole === symbole
-                ? ''
-                : ` (${formaterQuantite(m.quantiteSaisie, langue)} ${m.uniteSaisie.symbole})`
-            return (
+        <>
+          <ul className="flex flex-col divide-y divide-border/40 text-sm">
+            {lecture.donnees.mouvements.slice(0, RECENTS).map((m) => (
               <li key={m.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2">
                 <span className="flex flex-col">
                   <span className="font-medium">{t(`mouvements.types.${m.type}`)}</span>
@@ -139,14 +134,14 @@ export function DerniersMouvements({ articleId, symbole }: { articleId: string; 
                     {m.numero} · {formaterDateHeure(m.creeLe, fuseau, langue)} · {m.emplacement.nom}
                   </span>
                 </span>
-                <span className="tabular-nums">
-                  {enBase}
-                  {saisie}
-                </span>
+                <span className="tabular-nums">{texteQuantite(m, symbole, langue)}</span>
               </li>
-            )
-          })}
-        </ul>
+            ))}
+          </ul>
+          <Link to={`/mouvements?article=${articleId}`} className="self-start text-sm text-lien hover:underline">
+            {t('articles.mouvements.voirTous', { total: lecture.donnees.total })}
+          </Link>
+        </>
       )}
     </Carte>
   )

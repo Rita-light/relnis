@@ -1,8 +1,6 @@
 // Filtres de la liste des articles, gardés dans l'adresse (/articles?recherche=vis&page=2) :
 // le retour arrière, l'actualisation et un lien partagé retrouvent la même liste.
-
-export const PAR_PAGE = [25, 50, 100] as const
-export type ParPage = (typeof PAR_PAGE)[number]
+import { lirePage, lireParPage, sansDefauts, UUID, type ParPage } from '@/shared/lib/filtres-adresse'
 
 export interface Filtres {
   recherche: string
@@ -30,12 +28,9 @@ export const FILTRES_PAR_DEFAUT: Filtres = {
 
 /** Recherche : 100 caractères au plus, comme l'API. */
 export const RECHERCHE_MAX = 100
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** Filtres lus dans l'adresse ; une valeur invalide (?page=abc, ?parPage=7) prend celle par défaut. */
 export function lireFiltres(parametres: URLSearchParams): Filtres {
-  const page = Number(parametres.get('page'))
-  const parPage = Number(parametres.get('parPage'))
   const categorie = parametres.get('categorie') ?? ''
   return {
     recherche: (parametres.get('recherche') ?? '').trim().slice(0, RECHERCHE_MAX),
@@ -44,19 +39,12 @@ export function lireFiltres(parametres: URLSearchParams): Filtres {
     stockBas: parametres.get('stockBas') === 'true',
     tri: parametres.get('tri') === 'sku' ? 'sku' : 'nom',
     ordre: parametres.get('ordre') === 'desc' ? 'desc' : 'asc',
-    page: Number.isInteger(page) && page >= 1 && page <= 100_000 ? page : 1,
-    parPage: PAR_PAGE.find((n) => n === parPage) ?? 25,
+    page: lirePage(parametres),
+    parPage: lireParPage(parametres),
   }
 }
 
-/** Pour l'adresse : seulement ce qui diffère des valeurs par défaut (une adresse courte et lisible). */
-export function versAdresse(filtres: Filtres): URLSearchParams {
-  const parametres = new URLSearchParams()
-  for (const cle of Object.keys(FILTRES_PAR_DEFAUT) as (keyof Filtres)[]) {
-    if (filtres[cle] !== FILTRES_PAR_DEFAUT[cle]) parametres.set(cle, String(filtres[cle]))
-  }
-  return parametres
-}
+export const versAdresse = (filtres: Filtres) => sansDefauts(filtres, FILTRES_PAR_DEFAUT)
 
 /** Chemin de GET /articles pour ces filtres. */
 export function cheminApi(filtres: Filtres): string {

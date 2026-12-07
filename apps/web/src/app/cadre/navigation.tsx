@@ -1,4 +1,4 @@
-import { House, Package, Settings, type LucideIcon } from 'lucide-react'
+import { ArrowLeftRight, House, Package, Settings, type LucideIcon } from 'lucide-react'
 import { cn } from 'cn'
 import { useTranslation } from 'react-i18next'
 import { NavLink } from 'react-router'
@@ -7,16 +7,17 @@ import { ACTIONS_PARAMETRES } from '@/features/parametres/acces'
 
 interface Section {
   chemin: string
-  cle: 'accueil' | 'articles' | 'parametres' // clé de cadre.menu.* (une par section)
+  cle: 'accueil' | 'articles' | 'mouvements' | 'parametres' // clé de cadre.menu.* (une par section)
   icone: LucideIcon
   /** Action exigée pour voir la section (ou l'une de plusieurs) ; absente : visible par tous. */
   action?: ActionsRequises
 }
 
-// Une section s'ajoute quand son écran existe (Mouvements à l'étape 5…).
+// Une section s'ajoute quand son écran existe.
 const SECTIONS: Section[] = [
   { chemin: '/', cle: 'accueil', icone: House },
   { chemin: '/articles', cle: 'articles', icone: Package, action: 'stock.voir' },
+  { chemin: '/mouvements', cle: 'mouvements', icone: ArrowLeftRight, action: 'stock.voir' },
   { chemin: '/parametres', cle: 'parametres', icone: Settings, action: ACTIONS_PARAMETRES },
 ]
 

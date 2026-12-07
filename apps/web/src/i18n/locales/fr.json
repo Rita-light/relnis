@@ -5,7 +5,15 @@
     "nouvelOnglet": "(s'ouvre dans un nouvel onglet)",
     "retourConnexion": "Retour à la connexion",
     "reessayer": "Réessayer",
-    "fermerPanneau": "Fermer le panneau"
+    "fermerPanneau": "Fermer le panneau",
+    "pages": {
+      "titre": "Pages de la liste",
+      "plage": "{{debut}} à {{fin}} sur {{total}}",
+      "parPage": "Par page",
+      "precedente": "Page précédente",
+      "suivante": "Page suivante",
+      "pageSur": "Page {{page}} sur {{pages}}"
+    }
   },
   "champs": {
     "courriel": "Courriel",
@@ -200,6 +208,7 @@
       "fermer": "Fermer le menu",
       "accueil": "Accueil",
       "articles": "Articles",
+      "mouvements": "Mouvements",
       "parametres": "Paramètres"
     },
     "profil": {
@@ -274,12 +283,6 @@
       "vide": "Aucun article pour l'instant.",
       "aucunResultat": "Aucun article ne correspond à ces filtres.",
       "effacerFiltres": "Effacer les filtres",
-      "pagination": "Pages de la liste",
-      "plage": "{{debut}} à {{fin}} sur {{total}}",
-      "parPage": "Par page",
-      "precedente": "Page précédente",
-      "suivante": "Page suivante",
-      "pageSur": "Page {{page}} sur {{pages}}",
       "nouvel": "Nouvel article",
       "ajoute": "Article ajouté : « {{nom}} ».",
       "voirFiche": "Voir sa fiche"
@@ -369,15 +372,39 @@
     },
     "mouvements": {
       "titre": "Derniers mouvements",
-      "aucun": "Aucun mouvement pour l'instant."
+      "aucun": "Aucun mouvement pour l'instant.",
+      "voirTous": "Voir tous ses mouvements ({{total}})"
     }
   },
   "mouvements": {
+    "titre": "Mouvements",
     "types": {
       "ENTREE": "Entrée",
       "SORTIE": "Sortie",
       "AJUSTEMENT": "Ajustement",
       "STOCK_INITIAL": "Stock initial"
+    },
+    "liste": {
+      "articleFiltre": "Article : {{article}}",
+      "articleIntrouvable": "article introuvable",
+      "retirerArticle": "Retirer le filtre d'article",
+      "type": "Type",
+      "tousTypes": "Tous les types",
+      "emplacement": "Emplacement",
+      "tousEmplacements": "Tous les emplacements",
+      "emplacementChoisi": "Emplacement choisi",
+      "emplacementArchive": "{{nom}} (archivé)",
+      "du": "Du",
+      "au": "Au",
+      "vide": "Aucun mouvement pour l'instant.",
+      "aucunResultat": "Aucun mouvement ne correspond à ces filtres.",
+      "effacerFiltres": "Effacer les filtres",
+      "numero": "Numéro",
+      "date": "Date",
+      "article": "Article",
+      "quantite": "Quantité",
+      "valeur": "Valeur",
+      "auteur": "Par"
     }
   },
   "parametres": {

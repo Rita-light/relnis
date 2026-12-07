@@ -239,6 +239,10 @@ describe('Articles, fiche', () => {
     expect(elements[0]).toHaveTextContent('+75 pc (3 bte)')
     expect(elements[0]).toHaveTextContent(/MVT-2026-000012 · 3 déc\. 2026, 14\sh\s05 · Entrepôt/)
     expect(elements[1]).toHaveTextContent('−1 pc')
+    expect(within(carte).getByRole('link', { name: 'Voir tous ses mouvements (12)' })).toHaveAttribute(
+      'href',
+      '/mouvements?article=a-1',
+    )
     expect(api.derniersParametres('GET /mouvements')).toMatchObject({ articleId: 'a-1', parPage: '25' })
   })
 })

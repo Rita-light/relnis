@@ -5,7 +5,15 @@
     "nouvelOnglet": "(opens in a new tab)",
     "retourConnexion": "Back to sign in",
     "reessayer": "Try again",
-    "fermerPanneau": "Close the panel"
+    "fermerPanneau": "Close the panel",
+    "pages": {
+      "titre": "List pages",
+      "plage": "{{debut}}–{{fin}} of {{total}}",
+      "parPage": "Per page",
+      "precedente": "Previous page",
+      "suivante": "Next page",
+      "pageSur": "Page {{page}} of {{pages}}"
+    }
   },
   "champs": {
     "courriel": "Email",
@@ -200,6 +208,7 @@
       "fermer": "Close the menu",
       "accueil": "Home",
       "articles": "Items",
+      "mouvements": "Movements",
       "parametres": "Settings"
     },
     "profil": {
@@ -274,12 +283,6 @@
       "vide": "No items yet.",
       "aucunResultat": "No items match these filters.",
       "effacerFiltres": "Clear filters",
-      "pagination": "List pages",
-      "plage": "{{debut}}–{{fin}} of {{total}}",
-      "parPage": "Per page",
-      "precedente": "Previous page",
-      "suivante": "Next page",
-      "pageSur": "Page {{page}} of {{pages}}",
       "nouvel": "New item",
       "ajoute": "Item added: “{{nom}}”.",
       "voirFiche": "View it"
@@ -369,15 +372,39 @@
     },
     "mouvements": {
       "titre": "Latest movements",
-      "aucun": "No movement yet."
+      "aucun": "No movement yet.",
+      "voirTous": "See all its movements ({{total}})"
     }
   },
   "mouvements": {
+    "titre": "Movements",
     "types": {
       "ENTREE": "Receipt",
       "SORTIE": "Issue",
       "AJUSTEMENT": "Adjustment",
       "STOCK_INITIAL": "Opening stock"
+    },
+    "liste": {
+      "articleFiltre": "Item: {{article}}",
+      "articleIntrouvable": "item not found",
+      "retirerArticle": "Remove the item filter",
+      "type": "Type",
+      "tousTypes": "All types",
+      "emplacement": "Location",
+      "tousEmplacements": "All locations",
+      "emplacementChoisi": "Chosen location",
+      "emplacementArchive": "{{nom}} (archived)",
+      "du": "From",
+      "au": "To",
+      "vide": "No movement yet.",
+      "aucunResultat": "No movement matches these filters.",
+      "effacerFiltres": "Clear filters",
+      "numero": "Number",
+      "date": "Date",
+      "article": "Item",
+      "quantite": "Quantity",
+      "valeur": "Value",
+      "auteur": "By"
     }
   },
   "parametres": {
