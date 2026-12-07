@@ -7,9 +7,8 @@ import {
   SlidersHorizontal,
   TriangleAlert,
 } from 'lucide-react'
-import { Controller, useForm, useWatch, type FieldError, type FieldPath } from 'react-hook-form'
+import { Controller, FormProvider, useForm, useWatch, type FieldError, type FieldPath } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
 import { usePermissions, useSession } from '@/app/session/contexte-session'
 import type { FicheArticle, StockArticle } from '@/features/articles/types'
 import { AttenteLecture } from '@/shared/components/attente-lecture'
@@ -21,28 +20,14 @@ import { useLecture } from '@/shared/lib/lecture'
 import { formaterQuantite, nombreSaisi } from '@/shared/lib/montants'
 import { Button } from '@/shared/ui/button'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/shared/ui/field'
-import { Input } from '@/shared/ui/input'
 import { SheetTitle } from '@/shared/ui/sheet'
 import { Textarea } from '@/shared/ui/textarea'
+import { ChampCout, ChampQuantite, ListeVide } from './champs-saisie'
 import { ChoixArticle, type ArticleChoisi } from './choix-article'
 import { useCleIdempotence } from './cle-idempotence'
-import { COMMENTAIRE_MAX, FORMAT_COUT, FORMAT_QUANTITE_SAISIE, multiplier, tombeJuste } from './regles'
+import { COMMENTAIRE_MAX } from './regles'
+import { messageDe, unitesDe, type Valeurs } from './saisie'
 import type { Emplacement, Motif, Mouvement, TypeMouvement } from './types'
-
-type Sens = 'HAUSSE' | 'BAISSE'
-
-/** Le formulaire, tel que tapé (nombres avec la virgule en français, champs vides : ''). */
-interface Valeurs {
-  type: TypeMouvement
-  article: ArticleChoisi | null
-  emplacementId: string
-  sens: Sens
-  quantite: string
-  uniteId: string // '' : l'unité de base
-  coutUnitaire: string
-  motifId: string
-  commentaire: string
-}
 
 /** L'action propre à chaque type (en plus de mouvements.creer, exigé pour tous). */
 const ACTION_DU_TYPE: Record<TypeMouvement, string> = {
@@ -73,24 +58,6 @@ const CHAMP_DU_CODE: Partial<Record<string, FieldPath<Valeurs>>> = {
 }
 
 const ID_FORMULAIRE = 'formulaire-mouvement'
-
-/** Une liste sans choix possible bloque la saisie : on le dit, avec le chemin pour la remplir si on en a le droit. */
-function ListeVide({ texte, lien, libelleLien }: { texte: string; lien: string | null; libelleLien: string }) {
-  const { t } = useTranslation()
-  return (
-    <p className="flex flex-wrap items-start gap-x-1 text-sm text-muted-foreground">
-      <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-alerte-foreground" />
-      <span>{texte}</span>
-      {lien ? (
-        <Link to={lien} className="text-lien underline-offset-2 hover:underline">
-          {libelleLien}
-        </Link>
-      ) : (
-        <span>{t('mouvements.saisie.demanderAdministrateur')}</span>
-      )}
-    </p>
-  )
-}
 
 interface Proprietes {
   /** Saisie ouverte depuis la fiche d'un article : il est déjà choisi, et le reste après chaque envoi. */
@@ -166,6 +133,7 @@ function FormulaireMouvement({
     motifId: avant?.motifId ?? '',
     commentaire: '',
   })
+  const formulaire = useForm<Valeurs>({ defaultValues: initiales() })
   const {
     register,
     control,
@@ -176,10 +144,10 @@ function FormulaireMouvement({
     setValue,
     clearErrors,
     formState: { errors, isSubmitting, isDirty },
-  } = useForm<Valeurs>({ defaultValues: initiales() })
-  const [type, article, emplacementId, sens, quantite, uniteId] = useWatch({
+  } = formulaire
+  const [type, article, emplacementId, sens, uniteId] = useWatch({
     control,
-    name: ['type', 'article', 'emplacementId', 'sens', 'quantite', 'uniteId'],
+    name: ['type', 'article', 'emplacementId', 'sens', 'uniteId'],
   })
 
   // L'article choisi : ses unités (fiche) et son stock par emplacement (pour « Disponible »).
@@ -196,22 +164,7 @@ function FormulaireMouvement({
   }, [champAFocaliser, isSubmitting, setFocus])
 
   const symboleBase = article?.uniteBase.symbole ?? ''
-  const unites = ficheArticle
-    ? [
-        { id: '', nom: ficheArticle.uniteBase.nom, symbole: symboleBase, facteur: '1' },
-        ...ficheArticle.conversions
-          .filter((c) => !c.unite.archive)
-          .map((c) => ({ id: c.unite.id, nom: c.unite.nom, symbole: c.unite.symbole, facteur: c.facteur })),
-      ]
-    : []
-  const unite = unites.find((u) => u.id === uniteId)
-  const symboleSaisi = unite?.symbole ?? symboleBase
-  const quantiteNette = nombreSaisi(quantite)
-  const enBase =
-    unite && unite.id !== '' && FORMAT_QUANTITE_SAISIE.test(quantiteNette)
-      ? multiplier(quantiteNette, unite.facteur)
-      : null
-
+  const symboleSaisi = unitesDe(ficheArticle, symboleBase).find((u) => u.id === uniteId)?.symbole ?? symboleBase
   const sortante = type === 'SORTIE' || (type === 'AJUSTEMENT' && sens === 'BAISSE')
   const disponible =
     sortante && stockArticle && emplacementId
@@ -222,10 +175,6 @@ function FormulaireMouvement({
   const typeMotif = type === 'STOCK_INITIAL' ? null : type
   const motifsProposes = motifs.filter((m) => m.type === typeMotif)
   const motifRequis = type === 'SORTIE' || type === 'AJUSTEMENT'
-  const quantiteEnBase = (q: string) => `${formaterQuantite(q, langue)} ${symboleBase}`
-  // Facteur (4 décimales) et conversion inexacte : écrits en entier, sans l'arrondi des quantités.
-  const exact = (n: string) =>
-    new Intl.NumberFormat(langue.startsWith('fr') ? 'fr-CA' : 'en-CA', { maximumFractionDigits: 7 }).format(Number(n))
 
   /** Envoi d'une saisie valide ; autre : « Enregistrer et saisir un autre ». */
   const envoyer = async (v: Valeurs, autre: boolean) => {
@@ -274,8 +223,9 @@ function FormulaireMouvement({
     }
     let message: string | undefined
     if (erreur.code === 'STOCK_INSUFFISANT') {
+      const disponibleApi = String(erreur.details.disponible ?? '0')
       message = t('mouvements.saisie.stockInsuffisant', {
-        disponible: quantiteEnBase(String(erreur.details.disponible ?? '0')),
+        disponible: `${formaterQuantite(disponibleApi, langue)} ${symboleBase}`,
       })
     }
     if (erreur.code === 'COUT_REQUIS' && v.type === 'AJUSTEMENT') {
@@ -286,10 +236,6 @@ function FormulaireMouvement({
     setChampAFocaliser(champ)
   }
 
-  /** Message d'un champ : celui de l'API d'abord, sinon celui de la règle non respectée. */
-  const message = (erreur: FieldError | undefined, regles: Record<string, string>) =>
-    erreur?.message || (erreur ? regles[erreur.type] : undefined)
-
   return (
     <>
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-6">
@@ -298,280 +244,184 @@ function FormulaireMouvement({
         <div aria-live="polite">{succes && <SuccesFormulaire>{succes}</SuccesFormulaire>}</div>
         <ErreurFormulaire erreur={erreurApi} />
         <fieldset disabled={isSubmitting} className="flex min-w-0 flex-col">
-          <form
-            id={ID_FORMULAIRE}
-            noValidate
-            className="flex flex-col gap-5"
-            onSubmit={(e) => {
-              e.preventDefault()
-              // Un double clic arrive avant que le bouton soit grisé : le second envoi est ignoré.
-              if (envoiEnCours.current) return
-              envoiEnCours.current = true
-              setChampAFocaliser(null)
-              const autre = continuer.current
-              void handleSubmit((v) => envoyer(v, autre))(e).finally(() => {
-                envoiEnCours.current = false
-              })
-            }}
-          >
-            <FieldGroup>
-              <Controller
-                control={control}
-                name="type"
-                render={({ field }) => (
-                  <ChoixOptions
-                    legende={t('mouvements.saisie.type')}
-                    nom={field.name}
-                    valeur={field.value}
-                    options={types.map((choix) => ({
-                      valeur: choix,
-                      libelle: t(`mouvements.types.${choix}`),
-                      icone: ICONE_DU_TYPE[choix],
-                    }))}
-                    onChange={(choix) => {
-                      field.onChange(choix)
-                      // Un motif ne sert qu'à un type ; le coût demandé, qu'à l'ajustement refusé.
-                      setValue('motifId', '')
-                      setCoutDemande(false)
-                      clearErrors()
-                    }}
-                  />
-                )}
-              />
-              {type === 'STOCK_INITIAL' && (
-                <p className="flex items-start gap-2 rounded-lg bg-alerte px-3 py-2 text-sm text-alerte-foreground">
-                  <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                  {t('mouvements.saisie.stockInitialAide')}
-                </p>
-              )}
-
-              <Field data-invalid={!!errors.article}>
-                <FieldLabel htmlFor="mouvement-article">{t('mouvements.saisie.article')}</FieldLabel>
+          <FormProvider {...formulaire}>
+            <form
+              id={ID_FORMULAIRE}
+              noValidate
+              className="flex flex-col gap-5"
+              onSubmit={(e) => {
+                e.preventDefault()
+                // Un double clic arrive avant que le bouton soit grisé : le second envoi est ignoré.
+                if (envoiEnCours.current) return
+                envoiEnCours.current = true
+                setChampAFocaliser(null)
+                const autre = continuer.current
+                void handleSubmit((v) => envoyer(v, autre))(e).finally(() => {
+                  envoiEnCours.current = false
+                })
+              }}
+            >
+              <FieldGroup>
                 <Controller
                   control={control}
-                  name="article"
-                  rules={{ validate: { requis: (a) => a !== null } }}
-                  render={({ field }) => (
-                    <ChoixArticle
-                      id="mouvement-article"
-                      valeur={field.value}
-                      onChange={(a) => {
-                        field.onChange(a)
-                        setValue('uniteId', '')
-                      }}
-                      apresScan={() => setFocus('quantite')}
-                      refChamp={(el) => {
-                        field.ref(el)
-                        champArticle.current = el
-                      }}
-                      invalide={!!errors.article}
-                      descriptionIds="mouvement-article-aide"
-                    />
-                  )}
-                />
-                <FieldDescription id="mouvement-article-aide">{t('mouvements.saisie.articleAide')}</FieldDescription>
-                <ErreurChamp
-                  erreur={errors.article as FieldError | undefined}
-                  message={message(errors.article as FieldError | undefined, {
-                    requis: t('mouvements.saisie.articleRequis'),
-                  })}
-                />
-              </Field>
-
-              <Field data-invalid={!!errors.emplacementId}>
-                <FieldLabel htmlFor="mouvement-emplacement">{t('mouvements.saisie.emplacement')}</FieldLabel>
-                <SelectNatif
-                  id="mouvement-emplacement"
-                  aria-invalid={!!errors.emplacementId}
-                  {...register('emplacementId', { required: true })}
-                >
-                  <option value="">{t('mouvements.saisie.choisir')}</option>
-                  {emplacements.map((e) => (
-                    <option key={e.id} value={e.id}>
-                      {e.nom}
-                    </option>
-                  ))}
-                </SelectNatif>
-                <ErreurChamp erreur={errors.emplacementId} message={errors.emplacementId?.message || undefined} />
-                {emplacements.length === 0 && (
-                  <ListeVide
-                    texte={t('mouvements.saisie.aucunEmplacementActif')}
-                    lien={peut('emplacements.gerer') ? '/parametres/emplacements' : null}
-                    libelleLien={t('mouvements.saisie.creerEmplacement')}
-                  />
-                )}
-              </Field>
-
-              {type === 'AJUSTEMENT' && (
-                <Controller
-                  control={control}
-                  name="sens"
+                  name="type"
                   render={({ field }) => (
                     <ChoixOptions
-                      legende={t('mouvements.saisie.sens')}
+                      legende={t('mouvements.saisie.type')}
                       nom={field.name}
                       valeur={field.value}
-                      options={(['HAUSSE', 'BAISSE'] as const).map((choix) => ({
+                      options={types.map((choix) => ({
                         valeur: choix,
-                        libelle: t(`mouvements.saisie.sens${choix}`),
+                        libelle: t(`mouvements.types.${choix}`),
+                        icone: ICONE_DU_TYPE[choix],
                       }))}
-                      onChange={field.onChange}
+                      onChange={(choix) => {
+                        field.onChange(choix)
+                        // Un motif ne sert qu'à un type ; le coût demandé, qu'à l'ajustement refusé.
+                        setValue('motifId', '')
+                        setCoutDemande(false)
+                        clearErrors()
+                      }}
                     />
                   )}
                 />
-              )}
+                {type === 'STOCK_INITIAL' && (
+                  <p className="flex items-start gap-2 rounded-lg bg-alerte px-3 py-2 text-sm text-alerte-foreground">
+                    <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                    {t('mouvements.saisie.stockInitialAide')}
+                  </p>
+                )}
 
-              <div className="grid gap-5 sm:grid-cols-[1fr_12rem]">
-                <Field data-invalid={!!errors.quantite}>
-                  <FieldLabel htmlFor="mouvement-quantite">{t('mouvements.saisie.quantite')}</FieldLabel>
-                  <Input
-                    id="mouvement-quantite"
-                    inputMode="decimal"
-                    autoComplete="off"
-                    aria-invalid={!!errors.quantite}
-                    aria-describedby="mouvement-quantite-aide"
-                    {...register('quantite', {
-                      validate: {
-                        format: (q) => FORMAT_QUANTITE_SAISIE.test(nombreSaisi(q)),
-                        juste: (q) => !enBase || tombeJuste(multiplier(nombreSaisi(q), unite?.facteur ?? '1')),
-                      },
-                    })}
+                <Field data-invalid={!!errors.article}>
+                  <FieldLabel htmlFor="mouvement-article">{t('mouvements.saisie.article')}</FieldLabel>
+                  <Controller
+                    control={control}
+                    name="article"
+                    rules={{ validate: { requis: (a) => a !== null } }}
+                    render={({ field }) => (
+                      <ChoixArticle
+                        id="mouvement-article"
+                        valeur={field.value}
+                        onChange={(a) => {
+                          field.onChange(a)
+                          setValue('uniteId', '')
+                        }}
+                        apresScan={() => setFocus('quantite')}
+                        refChamp={(el) => {
+                          field.ref(el)
+                          champArticle.current = el
+                        }}
+                        invalide={!!errors.article}
+                        descriptionIds="mouvement-article-aide"
+                      />
+                    )}
                   />
-                  <div id="mouvement-quantite-aide" className="flex flex-col gap-0.5 text-sm text-muted-foreground">
-                    {enBase && tombeJuste(enBase) && (
-                      <span>{t('mouvements.saisie.enBase', { quantite: quantiteEnBase(enBase) })}</span>
-                    )}
-                    {disponible !== null && (
-                      <span>{t('mouvements.saisie.disponible', { quantite: quantiteEnBase(disponible) })}</span>
-                    )}
-                  </div>
+                  <FieldDescription id="mouvement-article-aide">{t('mouvements.saisie.articleAide')}</FieldDescription>
                   <ErreurChamp
-                    erreur={errors.quantite}
-                    message={message(errors.quantite, {
-                      format: t('mouvements.saisie.quantiteInvalide'),
-                      juste: t('mouvements.saisie.conversionInexacte', {
-                        quantite: enBase ? `${exact(enBase)} ${symboleBase}` : '',
-                      }),
+                    erreur={errors.article as FieldError | undefined}
+                    message={messageDe(errors.article as FieldError | undefined, {
+                      requis: t('mouvements.saisie.articleRequis'),
                     })}
                   />
                 </Field>
-                <Field data-invalid={!!errors.uniteId}>
-                  <FieldLabel htmlFor="mouvement-unite">{t('mouvements.saisie.unite')}</FieldLabel>
-                  <SelectNatif
-                    id="mouvement-unite"
-                    disabled={unites.length <= 1}
-                    aria-invalid={!!errors.uniteId}
-                    {...register('uniteId')}
-                  >
-                    {unites.length === 0 ? (
-                      <option value="">{symboleBase || '—'}</option>
-                    ) : (
-                      unites.map((u) => (
-                        <option key={u.id} value={u.id}>
-                          {u.id === ''
-                            ? `${u.nom} (${u.symbole})`
-                            : t('mouvements.saisie.uniteConvertie', {
-                                nom: u.nom,
-                                symbole: u.symbole,
-                                facteur: exact(u.facteur),
-                                base: symboleBase,
-                              })}
-                        </option>
-                      ))
-                    )}
-                  </SelectNatif>
-                  <ErreurChamp erreur={errors.uniteId} message={errors.uniteId?.message || undefined} />
-                </Field>
-              </div>
 
-              {avecCout && (
-                <Field data-invalid={!!errors.coutUnitaire}>
-                  <FieldLabel htmlFor="mouvement-cout">
-                    {t('mouvements.saisie.cout', { unite: symboleSaisi || t('mouvements.saisie.uniteSaisie') })}
-                  </FieldLabel>
-                  <div className="relative sm:max-w-xs">
-                    <Input
-                      id="mouvement-cout"
-                      inputMode="decimal"
-                      autoComplete="off"
-                      className="pr-12"
-                      aria-invalid={!!errors.coutUnitaire}
-                      aria-describedby="mouvement-cout-aide"
-                      {...register('coutUnitaire', {
-                        validate: {
-                          requis: (c) => c.trim() !== '',
-                          format: (c) => FORMAT_COUT.test(nombreSaisi(c)),
-                        },
-                      })}
-                    />
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-sm text-muted-foreground"
-                    >
-                      {devise}
-                    </span>
-                  </div>
-                  <FieldDescription id="mouvement-cout-aide">
-                    {t('mouvements.saisie.coutAide', { devise })}
-                  </FieldDescription>
-                  <ErreurChamp
-                    erreur={errors.coutUnitaire}
-                    message={message(errors.coutUnitaire, {
-                      requis: t('validation.requis'),
-                      format: t('mouvements.saisie.coutInvalide'),
-                    })}
-                  />
-                </Field>
-              )}
-
-              {typeMotif && (
-                <Field data-invalid={!!errors.motifId}>
-                  <FieldLabel htmlFor="mouvement-motif">
-                    {t(motifRequis ? 'mouvements.saisie.motif' : 'mouvements.saisie.motifFacultatif')}
-                  </FieldLabel>
+                <Field data-invalid={!!errors.emplacementId}>
+                  <FieldLabel htmlFor="mouvement-emplacement">{t('mouvements.saisie.emplacement')}</FieldLabel>
                   <SelectNatif
-                    id="mouvement-motif"
-                    aria-invalid={!!errors.motifId}
-                    {...register('motifId', { validate: { requis: (m) => !motifRequis || m !== '' } })}
+                    id="mouvement-emplacement"
+                    aria-invalid={!!errors.emplacementId}
+                    {...register('emplacementId', { required: true })}
                   >
-                    <option value="">
-                      {t(motifRequis ? 'mouvements.saisie.choisir' : 'mouvements.saisie.aucunMotif')}
-                    </option>
-                    {motifsProposes.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.nom}
+                    <option value="">{t('mouvements.saisie.choisir')}</option>
+                    {emplacements.map((e) => (
+                      <option key={e.id} value={e.id}>
+                        {e.nom}
                       </option>
                     ))}
                   </SelectNatif>
-                  <ErreurChamp
-                    erreur={errors.motifId}
-                    message={message(errors.motifId, { requis: t('validation.requis') })}
-                  />
-                  {motifRequis && motifsProposes.length === 0 && (
+                  <ErreurChamp erreur={errors.emplacementId} message={errors.emplacementId?.message || undefined} />
+                  {emplacements.length === 0 && (
                     <ListeVide
-                      texte={t('mouvements.saisie.aucunMotifActif')}
-                      lien={peut('entreprise.parametrer') ? '/parametres/motifs' : null}
-                      libelleLien={t('mouvements.saisie.creerMotif')}
+                      texte={t('mouvements.saisie.aucunEmplacementActif')}
+                      lien={peut('emplacements.gerer') ? '/parametres/emplacements' : null}
+                      libelleLien={t('mouvements.saisie.creerEmplacement')}
                     />
                   )}
                 </Field>
-              )}
 
-              <Field data-invalid={!!errors.commentaire}>
-                <FieldLabel htmlFor="mouvement-commentaire">{t('mouvements.saisie.commentaire')}</FieldLabel>
-                <Textarea
-                  id="mouvement-commentaire"
-                  rows={2}
-                  aria-invalid={!!errors.commentaire}
-                  {...register('commentaire', { validate: { long: (c) => c.trim().length <= COMMENTAIRE_MAX } })}
-                />
-                <ErreurChamp
-                  erreur={errors.commentaire}
-                  message={message(errors.commentaire, { long: t('validation.tropLong') })}
-                />
-              </Field>
-            </FieldGroup>
-          </form>
+                {type === 'AJUSTEMENT' && (
+                  <Controller
+                    control={control}
+                    name="sens"
+                    render={({ field }) => (
+                      <ChoixOptions
+                        legende={t('mouvements.saisie.sens')}
+                        nom={field.name}
+                        valeur={field.value}
+                        options={(['HAUSSE', 'BAISSE'] as const).map((choix) => ({
+                          valeur: choix,
+                          libelle: t(`mouvements.saisie.sens${choix}`),
+                        }))}
+                        onChange={field.onChange}
+                      />
+                    )}
+                  />
+                )}
+
+                <ChampQuantite fiche={ficheArticle} symboleBase={symboleBase} disponible={disponible} />
+                {avecCout && <ChampCout symbole={symboleSaisi} devise={devise} />}
+
+                {typeMotif && (
+                  <Field data-invalid={!!errors.motifId}>
+                    <FieldLabel htmlFor="mouvement-motif">
+                      {t(motifRequis ? 'mouvements.saisie.motif' : 'mouvements.saisie.motifFacultatif')}
+                    </FieldLabel>
+                    <SelectNatif
+                      id="mouvement-motif"
+                      aria-invalid={!!errors.motifId}
+                      {...register('motifId', { validate: { requis: (m) => !motifRequis || m !== '' } })}
+                    >
+                      <option value="">
+                        {t(motifRequis ? 'mouvements.saisie.choisir' : 'mouvements.saisie.aucunMotif')}
+                      </option>
+                      {motifsProposes.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.nom}
+                        </option>
+                      ))}
+                    </SelectNatif>
+                    <ErreurChamp
+                      erreur={errors.motifId}
+                      message={messageDe(errors.motifId, { requis: t('validation.requis') })}
+                    />
+                    {motifRequis && motifsProposes.length === 0 && (
+                      <ListeVide
+                        texte={t('mouvements.saisie.aucunMotifActif')}
+                        lien={peut('entreprise.parametrer') ? '/parametres/motifs' : null}
+                        libelleLien={t('mouvements.saisie.creerMotif')}
+                      />
+                    )}
+                  </Field>
+                )}
+
+                <Field data-invalid={!!errors.commentaire}>
+                  <FieldLabel htmlFor="mouvement-commentaire">{t('mouvements.saisie.commentaire')}</FieldLabel>
+                  <Textarea
+                    id="mouvement-commentaire"
+                    rows={2}
+                    aria-invalid={!!errors.commentaire}
+                    {...register('commentaire', {
+                      validate: { long: (c) => c.trim().length <= COMMENTAIRE_MAX },
+                    })}
+                  />
+                  <ErreurChamp
+                    erreur={errors.commentaire}
+                    message={messageDe(errors.commentaire, { long: t('validation.tropLong') })}
+                  />
+                </Field>
+              </FieldGroup>
+            </form>
+          </FormProvider>
         </fieldset>
       </div>
 
