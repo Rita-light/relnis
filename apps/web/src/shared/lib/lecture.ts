@@ -7,13 +7,14 @@ export type Lecture<T> =
 
 /**
  * Lit une route de l'API ; relire() ou un nouveau chemin gardent l'ancienne réponse affichée en attendant
- * (perime vaut alors true). Une réponse arrivée en retard est ignorée.
+ * (perime vaut alors true). Une réponse arrivée en retard est ignorée. chemin null : rien à lire pour l'instant.
  */
-export function useLecture<T>(chemin: string) {
+export function useLecture<T>(chemin: string | null) {
   const [lecture, setLecture] = useState<Lecture<T>>({ statut: 'chargement' })
   const [tour, setTour] = useState(0) // change à chaque relecture demandée
 
   useEffect(() => {
+    if (chemin === null) return
     let abandonnee = false // écran quitté, ou relecture partie entre-temps : réponse ignorée
     void appelerApi<T>(chemin).then(
       (donnees) => {

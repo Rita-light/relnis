@@ -29,6 +29,14 @@ export interface PageMouvements {
   parPage: number
 }
 
+/** Un motif de GET /motifs (archivés compris) ; son type dit à quels mouvements il sert. */
+export interface Motif {
+  id: string
+  nom: string
+  type: 'ENTREE' | 'SORTIE' | 'AJUSTEMENT'
+  archive: boolean
+}
+
 /** Un emplacement de GET /emplacements (archivés compris). */
 export interface Emplacement {
   id: string

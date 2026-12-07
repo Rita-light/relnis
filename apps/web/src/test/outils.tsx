@@ -53,7 +53,7 @@ export function simulerApi(routesApi: Record<string, Gestionnaire> = {}) {
     'POST /auth/renouveler': () => repondre(401, { code: 'SESSION_INVALIDE' }),
     ...routesApi,
   }
-  const appels: { cle: string; corps: unknown; parametres: URLSearchParams }[] = []
+  const appels: { cle: string; corps: unknown; parametres: URLSearchParams; entetes: Headers }[] = []
 
   const fetchSimule = vi.fn(async (url: string, init?: RequestInit) => {
     const [chemin = '', requete = ''] = url.replace('/api/v1', '').split('?')
@@ -61,7 +61,7 @@ export function simulerApi(routesApi: Record<string, Gestionnaire> = {}) {
     const cle = `${methode} ${chemin}`
     const parametres = new URLSearchParams(requete)
     const corps: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined
-    appels.push({ cle, corps, parametres })
+    appels.push({ cle, corps, parametres, entetes: new Headers(init?.headers) })
     const gestionnaire = (requete && gestionnaires[`${cle}?${requete}`]) || gestionnaires[cle]
     return gestionnaire ? gestionnaire(corps, parametres) : repondre(404, { code: 'INTROUVABLE' })
   })
@@ -72,6 +72,8 @@ export function simulerApi(routesApi: Record<string, Gestionnaire> = {}) {
     nombre: (cle: string) => appels.filter((a) => a.cle === cle).length,
     /** Corps envoyé au dernier appel de cette route. */
     dernierCorps: (cle: string) => appels.findLast((a) => a.cle === cle)?.corps,
+    /** Valeur d'un en-tête à chaque appel de cette route, dans l'ordre (ex. les Idempotency-Key). */
+    entetes: (cle: string, nom: string) => appels.filter((a) => a.cle === cle).map((a) => a.entetes.get(nom)),
     /** Paramètres d'adresse du dernier appel de cette route (ex. { page: '2' }). */
     derniersParametres: (cle: string) =>
       Object.fromEntries(appels.findLast((a) => a.cle === cle)?.parametres ?? new URLSearchParams()),

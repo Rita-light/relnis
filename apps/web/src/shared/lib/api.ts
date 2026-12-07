@@ -18,6 +18,7 @@ export class ErreurApi extends Error {
 interface OptionsAppel {
   methode?: 'GET' | 'POST' | 'PATCH' | 'DELETE'
   corps?: unknown
+  entetes?: Record<string, string> // en plus (ex. Idempotency-Key)
   // Pour les routes d'authentification : un 401 y est une vraie réponse, pas une session expirée.
   sansRenouvellement?: boolean
 }
@@ -54,7 +55,10 @@ export async function appelerApi<T>(chemin: string, options: OptionsAppel = {}):
   const envoyer = () =>
     fetch(`/api/v1${chemin}`, {
       method: options.methode ?? 'GET',
-      headers: options.corps === undefined ? undefined : { 'Content-Type': 'application/json' },
+      headers: {
+        ...(options.corps !== undefined && { 'Content-Type': 'application/json' }),
+        ...options.entetes,
+      },
       body: options.corps === undefined ? undefined : JSON.stringify(options.corps),
     }).catch((): never => {
       throw erreurReseau()

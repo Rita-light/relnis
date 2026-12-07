@@ -1,20 +1,24 @@
-import { useCallback, useEffect } from 'react'
-import { ArrowLeftRight, X } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { ArrowLeftRight, Plus, X } from 'lucide-react'
 import { cn } from 'cn'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
-import { useSession } from '@/app/session/contexte-session'
+import { usePeut, useSession } from '@/app/session/contexte-session'
 import { AttenteLecture } from '@/shared/components/attente-lecture'
+import { SuccesFormulaire } from '@/shared/components/messages-formulaire'
 import { Pagination } from '@/shared/components/pagination'
+import { PanneauLateral } from '@/shared/components/panneau-lateral'
 import { SelectNatif } from '@/shared/components/select-natif'
 import { TitrePage } from '@/shared/components/titre-page'
 import { formaterDateHeure } from '@/shared/lib/dates'
 import { REFLET, VERRE } from '@/shared/lib/effets'
 import { useLecture } from '@/shared/lib/lecture'
 import { formaterPrix } from '@/shared/lib/montants'
+import { usePanneau } from '@/shared/lib/panneau'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { cheminApi, filtreActif, FILTRES_PAR_DEFAUT, lireFiltres, versAdresse, type Filtres } from './filtres'
+import { PanneauMouvement } from './panneau-mouvement'
 import { texteQuantite } from './quantite'
 import { TYPES_MOUVEMENT, type Emplacement, type PageMouvements } from './types'
 
@@ -54,6 +58,9 @@ export function ListeMouvements() {
   const filtres = lireFiltres(parametres)
   const { lecture, relire, perime } = useLecture<PageMouvements>(cheminApi(filtres))
   const { lecture: lectureEmplacements } = useLecture<Emplacement[]>('/emplacements')
+  const peutSaisir = usePeut('mouvements.creer')
+  const saisie = usePanneau(0) // numéro d'ouverture : un formulaire neuf à chaque fois
+  const [message, setMessage] = useState<string | null>(null)
 
   /** Change des filtres ; la page revient à 1, sauf quand on change la page elle-même. */
   const changer = useCallback(
@@ -81,7 +88,22 @@ export function ListeMouvements() {
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
       <title>{`${t('mouvements.titre')} · Relnis`}</title>
-      <TitrePage icone={ArrowLeftRight}>{t('mouvements.titre')}</TitrePage>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <TitrePage icone={ArrowLeftRight}>{t('mouvements.titre')}</TitrePage>
+        {peutSaisir && (
+          <Button
+            variant="action"
+            onClick={() => {
+              setMessage(null)
+              saisie.ouvrir(saisie.contenu + 1)
+            }}
+          >
+            <Plus aria-hidden="true" />
+            {t('mouvements.saisie.nouveau')}
+          </Button>
+        )}
+      </div>
+      {message && <SuccesFormulaire>{message}</SuccesFormulaire>}
 
       <div className={cn(VERRE, REFLET, 'flex flex-col gap-4 rounded-xl border border-border/60 p-4 sm:p-6')}>
         {filtres.article && <FiltreArticle id={filtres.article} retirer={() => changer({ article: '' })} />}
@@ -240,6 +262,21 @@ export function ListeMouvements() {
           </>
         )}
       </div>
+
+      {peutSaisir && (
+        <PanneauLateral panneau={saisie} large>
+          <PanneauMouvement
+            key={saisie.contenu} // formulaire neuf à chaque ouverture
+            fermer={saisie.fermer}
+            signalerModification={saisie.signalerModification}
+            enregistre={(mouvement, continuer) => {
+              if (!continuer) saisie.termine()
+              setMessage(t('mouvements.saisie.enregistre', { numero: mouvement.numero }))
+              relire()
+            }}
+          />
+        </PanneauLateral>
+      )}
     </div>
   )
 }
