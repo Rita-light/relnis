@@ -112,6 +112,70 @@ export function combler(negatives: Couche[], quantite: Decimal, cout: Decimal) {
   return { prises, reste, ecart: arrondirMontant(ecart) };
 }
 
+/** Ce qu'une annulation PEPS change dans une couche : variation de sa quantité restante. */
+export interface Remise {
+  coucheId: string;
+  variation: Decimal; // + remet des unités, − en retire
+  quantite: Decimal; // toujours positive (gardée comme consommation de l'inverse)
+  cout: Decimal;
+}
+
+/**
+ * Annulation PEPS : ce qu'il faut remettre (ou retirer) dans chaque couche, ou pourquoi c'est impossible.
+ * - Une entrée retire sa couche entière, si personne n'y a touché ; si elle a comblé un stock négatif
+ *   (des prises), c'est refusé : défaire ce comblement fausserait les sorties d'avant.
+ * - Une sortie remet ce qu'elle a pris dans chaque couche ; sa couche négative (le manque) est remise
+ *   à zéro, si aucune entrée ne l'a comblée depuis.
+ */
+export function remisePeps(p: {
+  entree: boolean;
+  prises: Prise[]; // ses consommations
+  couche: {
+    id: string;
+    initiale: Decimal;
+    restante: Decimal;
+    cout: Decimal;
+  } | null; // sa couche
+}):
+  | { refus: 'STOCK_NEGATIF_COMBLE' | 'UNITES_SORTIES' | 'MANQUE_COMBLE' }
+  | { remises: Remise[] } {
+  if (p.entree) {
+    if (p.prises.length > 0) return { refus: 'STOCK_NEGATIF_COMBLE' };
+    if (!p.couche || !p.couche.restante.equals(p.couche.initiale)) {
+      return { refus: 'UNITES_SORTIES' };
+    }
+    return {
+      remises: [
+        {
+          coucheId: p.couche.id,
+          variation: p.couche.initiale.neg(),
+          quantite: p.couche.initiale,
+          cout: p.couche.cout,
+        },
+      ],
+    };
+  }
+  const remises: Remise[] = p.prises.map((prise) => ({
+    coucheId: prise.coucheId,
+    variation: prise.quantite,
+    quantite: prise.quantite,
+    cout: prise.cout,
+  }));
+  if (p.couche) {
+    if (!p.couche.restante.equals(p.couche.initiale)) {
+      return { refus: 'MANQUE_COMBLE' };
+    }
+    const manque = p.couche.initiale.neg();
+    remises.push({
+      coucheId: p.couche.id,
+      variation: manque,
+      quantite: manque,
+      cout: p.couche.cout,
+    });
+  }
+  return { remises };
+}
+
 /** Valeur exacte des prises (somme des quantités × coûts). */
 export const valeurDesPrises = (prises: Prise[]) =>
   prises.reduce(

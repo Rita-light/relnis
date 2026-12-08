@@ -3,6 +3,7 @@ import {
   combler,
   consommer,
   entreeCoutMoyen,
+  remisePeps,
   retraitCoutMoyen,
   valeurDesPrises,
 } from './valorisation.js';
@@ -190,6 +191,81 @@ describe('valorisation', () => {
       ]);
       expect(texte(r.reste)).toBe('0');
       expect(texte(r.ecart)).toBe('6'); // 2 × 2 + 2 × 1
+    });
+  });
+
+  describe('annulation en PEPS', () => {
+    const couche = (initiale: number, restante: number, cout = 4) => ({
+      id: 'k',
+      initiale: d(initiale),
+      restante: d(restante),
+      cout: d(cout),
+    });
+    const remises = (r: ReturnType<typeof remisePeps>) =>
+      'remises' in r
+        ? r.remises.map((x) => [
+            x.coucheId,
+            texte(x.variation),
+            texte(x.quantite),
+          ])
+        : r.refus;
+
+    it('une entrée intacte : sa couche est vidée', () => {
+      expect(
+        remises(
+          remisePeps({ entree: true, prises: [], couche: couche(10, 10) }),
+        ),
+      ).toEqual([['k', '-10', '10']]);
+    });
+
+    it('une entrée dont des unités sont sorties : refusée', () => {
+      expect(
+        remisePeps({ entree: true, prises: [], couche: couche(10, 7) }),
+      ).toEqual({
+        refus: 'UNITES_SORTIES',
+      });
+    });
+
+    it('une entrée qui a comblé un stock négatif : refusée, même au même coût (sans écart)', () => {
+      const prises = [{ coucheId: 'n1', quantite: d(3), cout: d(4) }];
+      expect(
+        remisePeps({ entree: true, prises, couche: couche(10, 7) }),
+      ).toEqual({
+        refus: 'STOCK_NEGATIF_COMBLE',
+      });
+    });
+
+    it('une sortie : chaque prise retourne dans sa couche', () => {
+      const prises = [
+        { coucheId: 'c1', quantite: d(2), cout: d(10) },
+        { coucheId: 'c2', quantite: d(2), cout: d(12) },
+      ];
+      expect(
+        remises(remisePeps({ entree: false, prises, couche: null })),
+      ).toEqual([
+        ['c1', '2', '2'],
+        ['c2', '2', '2'],
+      ]);
+    });
+
+    it('une sortie avec un manque encore ouvert : la couche négative revient à zéro', () => {
+      const prises = [{ coucheId: 'c1', quantite: d(2), cout: d(10) }];
+      expect(
+        remises(
+          remisePeps({ entree: false, prises, couche: couche(-3, -3, 10) }),
+        ),
+      ).toEqual([
+        ['c1', '2', '2'],
+        ['k', '3', '3'],
+      ]);
+    });
+
+    it('une sortie dont le manque a été comblé depuis (même en partie) : refusée', () => {
+      expect(
+        remisePeps({ entree: false, prises: [], couche: couche(-3, -1, 10) }),
+      ).toEqual({
+        refus: 'MANQUE_COMBLE',
+      });
     });
   });
 });
