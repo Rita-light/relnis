@@ -38,8 +38,10 @@ export const ACTIONS_JOURNAL = [
   'article.cree',
   'article.modifie',
   'article.supprime',
-  // Mouvements (jamais modifiés : une erreur se corrige par une annulation, étape 6)
+  // Mouvements (jamais modifiés : une erreur se corrige par une annulation)
   'mouvement.cree',
+  // Transfert : ses deux lignes, sous un même numéro TR
+  'transfert.cree',
 ] as const;
 
 export type ActionJournal = (typeof ACTIONS_JOURNAL)[number];

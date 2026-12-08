@@ -15,6 +15,7 @@ export const FICHE = {
   valeur: true,
   ecartRegularisation: true,
   commentaire: true,
+  numeroTransfert: true,
   creeLe: true,
   article: {
     select: {
@@ -28,6 +29,16 @@ export const FICHE = {
   uniteSaisie: { select: { id: true, nom: true, symbole: true } },
   motif: { select: { id: true, nom: true } },
   auteur: { select: { id: true, prenom: true, nom: true } },
+  // Annulé : par quel inverse, pourquoi, par qui. Un inverse : le mouvement qu'il annule.
+  annulation: {
+    select: {
+      motif: true,
+      creeLe: true,
+      inverse: { select: { id: true, numero: true } },
+      auteur: { select: { id: true, prenom: true, nom: true } },
+    },
+  },
+  annule: { select: { original: { select: { id: true, numero: true } } } },
 } satisfies Prisma.MouvementSelect;
 
 /** Nombres en texte ; coûts et valeurs seulement pour qui peut les voir (absents, pas masqués). */
@@ -36,11 +47,13 @@ export const presenter = (
     coutUnitaire,
     valeur,
     ecartRegularisation,
+    annule,
     ...m
   }: Prisma.MouvementGetPayload<{ select: typeof FICHE }>,
   voirCouts: boolean,
 ) => ({
   ...m,
+  annule: annule?.original ?? null,
   quantite: nombreTexte(m.quantite),
   quantiteSaisie: nombreTexte(m.quantiteSaisie),
   facteurSaisie: nombreTexte(m.facteurSaisie),

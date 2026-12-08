@@ -3,7 +3,6 @@ import {
   Controller,
   Get,
   Headers,
-  HttpStatus,
   Param,
   ParseUUIDPipe,
   Post,
@@ -20,14 +19,13 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { isUUID } from 'class-validator';
 import { UtilisateurCourant } from '../auth/garde-connexion.js';
 import { COOKIE_ACCES, type UtilisateurConnecte } from '../auth/session.js';
-import { ErreurApi } from '../commun/erreur-api.js';
 import { type Provenance, ProvenanceRequete } from '../journal/journal.js';
 import { Permission } from '../permissions/garde-permission.js';
 import { CreerMouvementDto } from './dto/creer-mouvement.dto.js';
 import { ListerMouvementsDto } from './dto/lister-mouvements.dto.js';
+import { cleExigee } from './idempotence.js';
 import { LectureMouvementsService } from './lecture-mouvements.service.js';
 import { MouvementsService } from './mouvements.service.js';
 
@@ -94,18 +92,6 @@ export class MouvementsController {
     @Body() dto: CreerMouvementDto,
     @ProvenanceRequete() provenance: Provenance,
   ) {
-    if (!cle || !isUUID(cle)) {
-      throw new ErreurApi(
-        HttpStatus.BAD_REQUEST,
-        'CLE_REQUISE',
-        'En-tête Idempotency-Key manquant ou mal formé',
-      );
-    }
-    return this.mouvements.creer(
-      utilisateur,
-      cle.toLowerCase(),
-      dto,
-      provenance,
-    );
+    return this.mouvements.creer(utilisateur, cleExigee(cle), dto, provenance);
   }
 }

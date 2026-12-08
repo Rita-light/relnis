@@ -16,7 +16,7 @@ export const anneeDans = (fuseauHoraire: string, date: Date) =>
 export async function prochainNumero(
   tx: Prisma.TransactionClient,
   entrepriseId: string,
-  type: 'MVT',
+  type: 'MVT' | 'TR',
   annee: number,
 ) {
   const [{ dernier }] = await tx.$queryRaw<{ dernier: number }[]>`

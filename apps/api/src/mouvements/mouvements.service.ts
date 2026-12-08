@@ -1,17 +1,27 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import type { UtilisateurConnecte } from '../auth/session.js';
-import { ErreurApi } from '../commun/erreur-api.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { TypeMouvement } from '../generated/prisma/enums.js';
 import { enregistrerAuJournal, type Provenance } from '../journal/journal.js';
 import { type Action, peut } from '../permissions/grille.js';
 import { PermissionsService } from '../permissions/permissions.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { verrouiller } from '../prisma/verrou.js';
 import {
   CreerMouvementDto,
   type TypeSaisi,
 } from './dto/creer-mouvement.dto.js';
+import {
+  borner,
+  enUniteDeBase,
+  exigerEmplacementActif,
+  QUANTITE_MAX,
+  quantiteTropGrande,
+  refus,
+  stockTotal,
+  verrouillerArticle,
+  verrouillerEntreprise,
+  verrouillerSoldes,
+} from './ecriture.js';
 import { FICHE, presenter } from './fiche.js';
 import { cleDejaTraitee, empreinte } from './idempotence.js';
 import { anneeDans, prochainNumero } from './numerotation.js';
@@ -31,41 +41,6 @@ type Decimal = Prisma.Decimal;
 
 const OPERATION = 'mouvement.creer';
 
-// Au-delà, les colonnes déborderaient (erreur 500) : refusé avec un code clair.
-const QUANTITE_MAX = new Decimal('1e11'); // Decimal(14, 3)
-const MONTANT_MAX = new Decimal('1e12'); // valeur Decimal(14, 2), coût Decimal(18, 6)
-const quantiteTropGrande = () =>
-  new ErreurApi(
-    HttpStatus.BAD_REQUEST,
-    'QUANTITE_TROP_GRANDE',
-    'Quantité trop grande',
-  );
-
-/** Les montants d'un mouvement, refusés s'ils ne tiennent pas dans leurs colonnes. */
-const borner = <
-  T extends {
-    coutUnitaire: Prisma.Decimal;
-    valeur: Prisma.Decimal;
-    ecartRegularisation?: Prisma.Decimal;
-  },
->(
-  donnees: T,
-) => {
-  const montants = [
-    donnees.coutUnitaire,
-    donnees.valeur,
-    donnees.ecartRegularisation,
-  ];
-  if (montants.some((m) => m?.abs().gte(MONTANT_MAX))) {
-    throw new ErreurApi(
-      HttpStatus.BAD_REQUEST,
-      'MONTANT_TROP_GRAND',
-      'Coût ou valeur trop grand',
-    );
-  }
-  return donnees;
-};
-
 /** En plus de mouvements.creer (sur la route), l'action propre au type. */
 const ACTION_DU_TYPE: Record<TypeSaisi, Action> = {
   ENTREE: 'mouvements.creer',
@@ -80,13 +55,6 @@ const MOTIF_DU_TYPE: Partial<Record<TypeMouvement, TypeMouvement>> = {
   SORTIE: 'SORTIE',
   AJUSTEMENT: 'AJUSTEMENT',
 };
-
-const refus = (
-  statut: HttpStatus,
-  code: string,
-  message: string,
-  details?: Record<string, unknown>,
-) => new ErreurApi(statut, code, message, details);
 
 /** Mouvements de stock : tout se fait dans la transaction de l'entreprise (RLS), journal compris. */
 @Injectable()
@@ -169,73 +137,15 @@ export class MouvementsService {
     provenance: Provenance,
   ) {
     const { entrepriseId } = utilisateur;
-    // Verrou partagé : un changement des réglages attend la fin de ce mouvement (ou l'inverse).
-    const [entreprise] = await tx.$queryRaw<
-      {
-        methodeValorisation: string;
-        stockNegatifAutorise: boolean;
-        fuseauHoraire: string;
-      }[]
-    >`
-      SELECT methode_valorisation AS "methodeValorisation", stock_negatif_autorise AS "stockNegatifAutorise",
-             fuseau_horaire AS "fuseauHoraire"
-      FROM entreprises WHERE id = ${entrepriseId}::uuid FOR SHARE`;
-
+    const entreprise = await verrouillerEntreprise(tx, entrepriseId);
     // 1. L'article : toute écriture de son stock ou de son coût passe après celle-ci.
-    await verrouiller(tx, `stock:${dto.articleId}`);
-    const article = await tx.article.findUnique({
-      where: { id: dto.articleId },
-      select: {
-        archive: true,
-        uniteBaseId: true,
-        conversions: { select: { uniteId: true, facteur: true } },
-      },
-    });
-    if (!article || article.archive) {
-      throw refus(
-        HttpStatus.BAD_REQUEST,
-        'ARTICLE_INVALIDE',
-        'Article introuvable ou archivé',
-      );
-    }
-    const emplacement = await tx.emplacement.findUnique({
-      where: { id: dto.emplacementId },
-      select: { archive: true },
-    });
-    if (!emplacement || emplacement.archive) {
-      throw refus(
-        HttpStatus.BAD_REQUEST,
-        'EMPLACEMENT_INVALIDE',
-        'Emplacement introuvable ou archivé',
-      );
-    }
-
-    // Quantité en unité de base, exacte à 3 décimales (sinon le stock dériverait).
-    const uniteSaisieId = dto.uniteId ?? article.uniteBaseId;
-    const facteur =
-      uniteSaisieId === article.uniteBaseId
-        ? new Decimal(1)
-        : article.conversions.find((c) => c.uniteId === uniteSaisieId)?.facteur;
-    if (!facteur) {
-      throw refus(
-        HttpStatus.BAD_REQUEST,
-        'UNITE_INVALIDE',
-        'Unité qui n’est pas celle de cet article',
-      );
-    }
-    const saisie = new Decimal(dto.quantite);
-    const enBase = saisie.times(facteur);
-    if (enBase.decimalPlaces() > 3) {
-      throw refus(
-        HttpStatus.BAD_REQUEST,
-        'CONVERSION_INEXACTE',
-        'La quantité convertie dépasse 3 décimales',
-        {
-          quantite: enBase.toFixed(),
-        },
-      );
-    }
-    if (enBase.gte(QUANTITE_MAX)) throw quantiteTropGrande();
+    const article = await verrouillerArticle(tx, dto.articleId);
+    await exigerEmplacementActif(tx, dto.emplacementId);
+    const { uniteSaisieId, facteur, saisie, enBase } = enUniteDeBase(
+      article,
+      dto.quantite,
+      dto.uniteId,
+    );
     const sortante =
       dto.type === 'SORTIE' ||
       (dto.type === 'AJUSTEMENT' && dto.sens === 'BAISSE');
@@ -274,12 +184,11 @@ export class MouvementsService {
     );
 
     // 2. Le solde de l'emplacement, verrouillé jusqu'à la fin.
-    const soldeAvant = await this.verrouillerSolde(
-      tx,
-      entrepriseId,
-      dto.articleId,
-      dto.emplacementId,
-    );
+    const soldeAvant = (
+      await verrouillerSoldes(tx, entrepriseId, dto.articleId, [
+        dto.emplacementId,
+      ])
+    ).get(dto.emplacementId)!;
     if (
       quantite.lt(0) &&
       soldeAvant.plus(quantite).lt(0) &&
@@ -386,24 +295,6 @@ export class MouvementsService {
     }
   }
 
-  /** Crée le solde s'il n'existe pas, puis le verrouille ; renvoie sa quantité. */
-  private async verrouillerSolde(
-    tx: Tx,
-    entrepriseId: string,
-    articleId: string,
-    emplacementId: string,
-  ) {
-    await tx.solde.upsert({
-      where: { articleId_emplacementId: { articleId, emplacementId } },
-      create: { entrepriseId, articleId, emplacementId },
-      update: {},
-    });
-    const [{ quantite }] = await tx.$queryRaw<{ quantite: string }[]>`
-      SELECT quantite::text AS quantite FROM soldes
-      WHERE article_id = ${articleId}::uuid AND emplacement_id = ${emplacementId}::uuid FOR UPDATE`;
-    return new Decimal(quantite);
-  }
-
   /** Coût de ce qui entre (par unité de base) ; null pour ce qui sort. Refuse un coût manquant ou en trop. */
   private coutEntrant(
     dto: CreerMouvementDto,
@@ -454,7 +345,7 @@ export class MouvementsService {
         coutUnitaire,
       ));
     } else {
-      const totalAvant = await this.stockTotal(tx, articleId);
+      const totalAvant = await stockTotal(tx, articleId);
       ({ coutMoyen, ecart } = entreeCoutMoyen({
         totalAvant,
         coutMoyen: cout?.coutMoyen ?? new Decimal(0),
@@ -602,15 +493,6 @@ export class MouvementsService {
       restante: c.quantiteRestante,
       cout: c.coutUnitaire,
     }));
-  }
-
-  /** Stock de l'article, tous emplacements (le coût est le même pour toute l'entreprise). */
-  private async stockTotal(tx: Tx, articleId: string) {
-    const { _sum } = await tx.solde.aggregate({
-      where: { articleId },
-      _sum: { quantite: true },
-    });
-    return _sum.quantite ?? new Decimal(0);
   }
 }
 

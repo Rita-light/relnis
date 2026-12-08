@@ -11,7 +11,8 @@ import { PermissionsService } from '../permissions/permissions.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ListerMouvementsDto } from './dto/lister-mouvements.dto.js';
 import { FICHE, presenter } from './fiche.js';
-import { arrondirCout, arrondirMontant } from './valorisation.js';
+import { coutActuel } from './ecriture.js';
+import { arrondirMontant } from './valorisation.js';
 
 const Decimal = Prisma.Decimal;
 
@@ -38,6 +39,40 @@ export class LectureMouvementsService {
       'couts.voir',
       await this.permissions.ecarts(utilisateur),
     );
+  }
+
+  /**
+   * Pour chaque ligne de transfert, l'autre ligne (numéro, emplacement) : en une seule lecture pour
+   * toute la page. null pour un mouvement qui n'est pas un transfert.
+   */
+  private async lignesLiees(
+    tx: Prisma.TransactionClient,
+    mouvements: { id: string; numeroTransfert: string | null }[],
+  ) {
+    const numeros = [
+      ...new Set(
+        mouvements.map((m) => m.numeroTransfert).filter((n) => n !== null),
+      ),
+    ];
+    const lignes = numeros.length
+      ? await tx.mouvement.findMany({
+          where: { numeroTransfert: { in: numeros } },
+          select: {
+            id: true,
+            numero: true,
+            numeroTransfert: true,
+            emplacement: { select: { id: true, nom: true } },
+          },
+        })
+      : [];
+    return (m: { id: string; numeroTransfert: string | null }) => {
+      const autre = lignes.find(
+        (l) => l.numeroTransfert === m.numeroTransfert && l.id !== m.id,
+      );
+      return autre
+        ? { id: autre.id, numero: autre.numero, emplacement: autre.emplacement }
+        : null;
+    };
   }
 
   /** Une page de mouvements, du plus récent au plus ancien ; les jours comptent dans le fuseau de l'entreprise. */
@@ -67,8 +102,12 @@ export class LectureMouvementsService {
         take: filtres.parPage,
         select: FICHE,
       });
+      const liees = await this.lignesLiees(tx, mouvements);
       return {
-        mouvements: mouvements.map((m) => presenter(m, voirCouts)),
+        mouvements: mouvements.map((m) => ({
+          ...presenter(m, voirCouts),
+          ligneLiee: liees(m),
+        })),
         total,
         page: filtres.page,
         parPage: filtres.parPage,
@@ -84,7 +123,11 @@ export class LectureMouvementsService {
         select: FICHE,
       });
       if (!mouvement) throw introuvable('Mouvement');
-      return presenter(mouvement, voirCouts);
+      const liees = await this.lignesLiees(tx, [mouvement]);
+      return {
+        ...presenter(mouvement, voirCouts),
+        ligneLiee: liees(mouvement),
+      };
     });
   }
 
@@ -111,28 +154,14 @@ export class LectureMouvementsService {
         new Decimal(0),
       );
 
-      // Coût unitaire : le coût moyen ; en PEPS, la valeur des couches restantes ÷ la quantité.
+      // Coût unitaire : le même qu'un transfert (coût moyen ; en PEPS, valeur des couches ÷ stock).
       let coutUnitaire = new Decimal(0);
       if (voirCouts) {
         const { methodeValorisation } = await tx.entreprise.findUniqueOrThrow({
           where: { id: utilisateur.entrepriseId },
           select: { methodeValorisation: true },
         });
-        const cout = await tx.coutArticle.findFirst({ where: { articleId } });
-        coutUnitaire = cout?.coutMoyen ?? new Decimal(0);
-        if (methodeValorisation === 'PEPS') {
-          const couches = await tx.coucheCout.findMany({
-            where: { articleId, NOT: { quantiteRestante: 0 } },
-            select: { quantiteRestante: true, coutUnitaire: true },
-          });
-          const valeur = couches.reduce(
-            (v, c) => v.plus(c.quantiteRestante.times(c.coutUnitaire)),
-            new Decimal(0),
-          );
-          coutUnitaire = total.isZero()
-            ? (cout?.dernierCout ?? new Decimal(0))
-            : arrondirCout(valeur.div(total));
-        }
+        coutUnitaire = await coutActuel(tx, articleId, methodeValorisation);
       }
       const valeurDe = (quantite: Prisma.Decimal) =>
         montantTexte(arrondirMontant(quantite.times(coutUnitaire)));
