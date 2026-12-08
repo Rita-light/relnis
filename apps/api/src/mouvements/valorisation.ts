@@ -37,6 +37,34 @@ export function entreeCoutMoyen(p: {
   };
 }
 
+/**
+ * Coût moyen après l'annulation d'une entrée : ses unités repartent à leur coût d'origine.
+ * Plus de stock, ou une valeur restante négative : le coût moyen reste, et l'écart garde la
+ * différence (quantité × (coût moyen − coût d'origine)). Invariant : somme des valeurs − somme
+ * des écarts = stock × coût moyen.
+ */
+export function retraitCoutMoyen(p: {
+  totalAvant: Decimal;
+  coutMoyen: Decimal;
+  quantite: Decimal;
+  cout: Decimal;
+}) {
+  const totalApres = p.totalAvant.minus(p.quantite);
+  const valeurApres = p.totalAvant
+    .times(p.coutMoyen)
+    .minus(p.quantite.times(p.cout));
+  if (totalApres.gt(0) && valeurApres.gte(0)) {
+    return {
+      coutMoyen: arrondirCout(valeurApres.div(totalApres)),
+      ecart: new Decimal(0),
+    };
+  }
+  return {
+    coutMoyen: p.coutMoyen,
+    ecart: arrondirMontant(p.quantite.times(p.coutMoyen.minus(p.cout))),
+  };
+}
+
 /** Une couche PEPS : quantité restante (négative : à combler) et son coût. */
 export interface Couche {
   id: string;

@@ -153,8 +153,14 @@ export class MouvementsService {
 
     await this.verifierMotif(tx, dto);
     if (dto.type === 'STOCK_INITIAL') {
+      // Une paire annulée (l'original et son inverse) ne compte pas : un stock initial erroné se refait.
       const deja = await tx.mouvement.findFirst({
-        where: { articleId: dto.articleId, emplacementId: dto.emplacementId },
+        where: {
+          articleId: dto.articleId,
+          emplacementId: dto.emplacementId,
+          annulation: { is: null },
+          annule: { is: null },
+        },
         select: { id: true },
       });
       if (deja) {

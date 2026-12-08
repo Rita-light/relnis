@@ -23,13 +23,15 @@ import { UtilisateurCourant } from '../auth/garde-connexion.js';
 import { COOKIE_ACCES, type UtilisateurConnecte } from '../auth/session.js';
 import { type Provenance, ProvenanceRequete } from '../journal/journal.js';
 import { Permission } from '../permissions/garde-permission.js';
+import { AnnulationsService } from './annulations.service.js';
+import { AnnulerMouvementDto } from './dto/annuler-mouvement.dto.js';
 import { CreerMouvementDto } from './dto/creer-mouvement.dto.js';
 import { ListerMouvementsDto } from './dto/lister-mouvements.dto.js';
 import { cleExigee } from './idempotence.js';
 import { LectureMouvementsService } from './lecture-mouvements.service.js';
 import { MouvementsService } from './mouvements.service.js';
 
-/** Routes /api/v1/mouvements : entrées, sorties, ajustements, stock initial. */
+/** Routes /api/v1/mouvements : entrées, sorties, ajustements, stock initial, annulations. */
 @ApiTags('Mouvements')
 @ApiCookieAuth(COOKIE_ACCES)
 @ApiUnauthorizedResponse({ description: 'NON_AUTHENTIFIE' })
@@ -38,6 +40,7 @@ export class MouvementsController {
   constructor(
     private readonly mouvements: MouvementsService,
     private readonly lecture: LectureMouvementsService,
+    private readonly annulations: AnnulationsService,
   ) {}
 
   @Get()
@@ -93,5 +96,42 @@ export class MouvementsController {
     @ProvenanceRequete() provenance: Provenance,
   ) {
     return this.mouvements.creer(utilisateur, cleExigee(cle), dto, provenance);
+  }
+
+  @Post(':id/annuler')
+  @Permission('mouvements.annuler')
+  @ApiHeader({
+    name: 'Idempotency-Key',
+    required: true,
+    description:
+      'Un UUID par demande : renvoyé tel quel, il n’annule rien de plus',
+  })
+  @ApiCreatedResponse({
+    description:
+      '{ original, inverse } : le mouvement annulé (avec son annulation) et son inverse',
+  })
+  @ApiBadRequestResponse({
+    description:
+      'DONNEES_INVALIDES (motif obligatoire), CLE_REQUISE ; un article ou un emplacement archivé ne bloque pas une annulation',
+  })
+  @ApiNotFoundResponse({ description: 'INTROUVABLE' })
+  @ApiConflictResponse({
+    description:
+      'ANNULATION_IMPOSSIBLE (details.raison), STOCK_INSUFFISANT, CLE_DEJA_UTILISEE',
+  })
+  annuler(
+    @UtilisateurCourant() utilisateur: UtilisateurConnecte,
+    @Headers('idempotency-key') cle: string | undefined,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AnnulerMouvementDto,
+    @ProvenanceRequete() provenance: Provenance,
+  ) {
+    return this.annulations.annuler(
+      utilisateur,
+      cleExigee(cle),
+      id,
+      dto,
+      provenance,
+    );
   }
 }

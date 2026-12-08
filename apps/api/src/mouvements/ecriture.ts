@@ -64,8 +64,15 @@ export async function verrouillerEntreprise(tx: Tx, entrepriseId: string) {
   return entreprise;
 }
 
-/** Verrouille l'article (toute écriture de son stock ou de son coût passe après), puis le lit : actif seulement. */
-export async function verrouillerArticle(tx: Tx, articleId: string) {
+/**
+ * Verrouille l'article (toute écriture de son stock ou de son coût passe après), puis le lit : actif
+ * seulement, sauf pour une annulation (on corrige l'historique d'un article archivé, sans le restaurer).
+ */
+export async function verrouillerArticle(
+  tx: Tx,
+  articleId: string,
+  { archiveAccepte = false } = {},
+) {
   await verrouiller(tx, `stock:${articleId}`);
   const article = await tx.article.findUnique({
     where: { id: articleId },
@@ -75,7 +82,7 @@ export async function verrouillerArticle(tx: Tx, articleId: string) {
       conversions: { select: { uniteId: true, facteur: true } },
     },
   });
-  if (!article || article.archive) {
+  if (!article || (article.archive && !archiveAccepte)) {
     throw refus(
       HttpStatus.BAD_REQUEST,
       'ARTICLE_INVALIDE',

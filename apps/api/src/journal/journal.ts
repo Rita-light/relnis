@@ -42,6 +42,8 @@ export const ACTIONS_JOURNAL = [
   'mouvement.cree',
   // Transfert : ses deux lignes, sous un même numéro TR
   'transfert.cree',
+  // Annulation : un mouvement inverse, relié à l'original (qui ne change pas)
+  'mouvement.annule',
 ] as const;
 
 export type ActionJournal = (typeof ACTIONS_JOURNAL)[number];

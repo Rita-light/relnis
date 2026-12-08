@@ -3,6 +3,7 @@ import {
   combler,
   consommer,
   entreeCoutMoyen,
+  retraitCoutMoyen,
   valeurDesPrises,
 } from './valorisation.js';
 
@@ -56,6 +57,93 @@ describe('valorisation', () => {
       });
       expect(texte(r.coutMoyen)).toBe('12');
       expect(texte(r.ecart)).toBe('4');
+    });
+  });
+
+  describe('annulation d’une entrée en coût moyen', () => {
+    /** Somme des valeurs − somme des écarts, avant et après : doit égaler stock × coût moyen. */
+    const invariant = (p: {
+      totalAvant: number;
+      coutMoyen: number;
+      quantite: number;
+      cout: number;
+    }) => {
+      const r = retraitCoutMoyen({
+        totalAvant: d(p.totalAvant),
+        coutMoyen: d(p.coutMoyen),
+        quantite: d(p.quantite),
+        cout: d(p.cout),
+      });
+      const valeurAvant = p.totalAvant * p.coutMoyen; // invariant avant l'annulation
+      const valeurApres = valeurAvant - p.quantite * p.cout - Number(r.ecart);
+      return {
+        r,
+        ecartInvariant:
+          valeurApres - (p.totalAvant - p.quantite) * Number(r.coutMoyen),
+      };
+    };
+
+    it('les unités repartent à leur coût d’origine : le coût moyen est recalculé, sans écart', () => {
+      // 10 à 2 $ et 10 à 4 $ (moyenne 3) ; annuler l'entrée à 4 $ : il reste 10 à 2 $.
+      const { r, ecartInvariant } = invariant({
+        totalAvant: 20,
+        coutMoyen: 3,
+        quantite: 10,
+        cout: 4,
+      });
+      expect(texte(r.coutMoyen)).toBe('2');
+      expect(texte(r.ecart)).toBe('0');
+      expect(ecartInvariant).toBeCloseTo(0, 6);
+    });
+
+    it('plus de stock après : le coût moyen reste, l’écart = quantité × (moyenne − coût d’origine)', () => {
+      // 10 en stock à 3 $ (moyenne), annuler une entrée de 10 à 4 $ : 10 × (3 − 4) = −10 $.
+      const { r, ecartInvariant } = invariant({
+        totalAvant: 10,
+        coutMoyen: 3,
+        quantite: 10,
+        cout: 4,
+      });
+      expect(texte(r.coutMoyen)).toBe('3');
+      expect(texte(r.ecart)).toBe('-10');
+      expect(ecartInvariant).toBeCloseTo(0, 6);
+    });
+
+    it('valeur restante négative (l’entrée coûtait plus que tout le stock) : le coût moyen reste, l’écart garde le reste', () => {
+      // 20 à 1 $ (20 $), annuler une entrée de 10 à 5 $ (50 $) : la moyenne serait négative.
+      const { r, ecartInvariant } = invariant({
+        totalAvant: 20,
+        coutMoyen: 1,
+        quantite: 10,
+        cout: 5,
+      });
+      expect(texte(r.coutMoyen)).toBe('1');
+      expect(texte(r.ecart)).toBe('-40');
+      expect(ecartInvariant).toBeCloseTo(0, 6);
+    });
+
+    it('stock qui devient négatif (unités déjà sorties) : le coût moyen reste', () => {
+      const { r, ecartInvariant } = invariant({
+        totalAvant: 4,
+        coutMoyen: 3,
+        quantite: 10,
+        cout: 3,
+      });
+      expect(texte(r.coutMoyen)).toBe('3');
+      expect(texte(r.ecart)).toBe('0');
+      expect(ecartInvariant).toBeCloseTo(0, 6);
+    });
+
+    it('annuler une sortie = une entrée à son coût : l’invariant tient aussi', () => {
+      // 6 à 3,875 $ après une sortie de 4 à 2 $ ; la remettre à 2 $.
+      const r = entreeCoutMoyen({
+        totalAvant: d(16),
+        coutMoyen: d(3.875),
+        quantite: d(4),
+        cout: d(2),
+      });
+      expect(texte(r.coutMoyen)).toBe('3.5');
+      expect(16 * 3.875 + 4 * 2 - Number(r.ecart)).toBeCloseTo(20 * 3.5, 6);
     });
   });
 
